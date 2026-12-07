@@ -159,6 +159,8 @@ class Bench:
         async with Client(transport) as client:
             assert {t.name for t in await client.list_tools()} == {'search', 'read', 'list', 'status'}
             for name, arguments in calls:
+                # The scheduler records its result before releasing the state lock.
+                await asyncio.to_thread(self.writer_free)
                 try:
                     results.append(payload(await client.call_tool(name, arguments)))
                 except Exception as error:
@@ -175,10 +177,12 @@ class Bench:
             ('search', {'query': date, 'mode': 'exact', 'scope': '01_Wiki'}),
             ('search', {'query': DRAFT_DATE, 'mode': 'exact', 'scope': '01_Wiki'}),
             ('read', {'path': DRAFT}))
-        assert semantic['results'][0]['path'] == NOTE and date in semantic['results'][0]['excerpt'], semantic
-        assert [r['path'] for r in exact['results']] == [NOTE], exact
-        assert draft['results'] == [] and 'error' in read, (draft, read)
-        assert all(DRAFT_DATE not in r['excerpt'] for r in semantic['results'])
+        semantic_results = semantic.get('results')
+        assert semantic_results, semantic
+        assert semantic_results[0]['path'] == NOTE and date in semantic_results[0]['excerpt'], semantic
+        assert [r['path'] for r in exact.get('results', [])] == [NOTE], exact
+        assert draft.get('results') == [] and 'error' in read, (draft, read)
+        assert all(DRAFT_DATE not in r['excerpt'] for r in semantic_results)
 
 
 def upgrade(b):
@@ -261,7 +265,7 @@ def exclusion_change(b):
     assert code == 0 and approval['approved_changes']['exclude']['added'] == ['01_Wiki/suppliers']
     b.scheduled('refreshed')
     hidden, = b.mcp(('search', {'query': '2031-03-23', 'mode': 'exact', 'scope': '01_Wiki'}))
-    assert hidden['results'] == [], hidden
+    assert hidden.get('results') == [], hidden
     b.write_rules(b.rules)
     assert b.cli('ox_schedule.py', 'approve-rules')[0] == 0
     b.scheduled('refreshed')
