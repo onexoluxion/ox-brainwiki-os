@@ -10,3 +10,10 @@ __pycache__/
 /retrieval.config.json
 /identity/onboard-log.md
 .obsidian/
+
+# Local drafts, reviews and presentations stay outside the package.
+/_review/
+/presentations/
+/reports/
+/sites/
+/.impeccable/
