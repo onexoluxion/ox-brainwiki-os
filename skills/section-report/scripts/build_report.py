@@ -89,8 +89,9 @@ def check(d):
             text(r.get("label"), "chart row label")
             for k in ("before", "after"):
                 v = r.get(k)
-                if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
-                    fail(f"chart row '{r.get('label')}': {k} must be a number of 0 or more.")
+                if (isinstance(v, bool) or not isinstance(v, (int, float))
+                        or not 0 <= v <= sys.float_info.max):
+                    fail(f"chart row '{r.get('label')}': {k} must be a finite number of 0 or more.")
 
 
 def main():
@@ -105,7 +106,11 @@ def main():
         fail(f"{src} is not valid JSON: {e}")
     check(data)
     # "</" would end the <script> block early and "<!--" can change how it parses; JSON allows the escaped forms.
-    blob = json.dumps(data, ensure_ascii=False, indent=1).replace("</", "<\\/").replace("<!--", "<\\u0021--")
+    try:
+        blob = json.dumps(data, ensure_ascii=False, indent=1, allow_nan=False)
+    except ValueError:
+        fail(f"the data file contains a non-finite number. {SEE}")
+    blob = blob.replace("</", "<\\/").replace("<!--", "<\\u0021--")
     title = data["title"].replace("&", "&amp;").replace("<", "&lt;")
     # The data goes in last, so placeholder words inside it are never replaced.
     html = (TEMPLATE.read_text(encoding="utf-8")
