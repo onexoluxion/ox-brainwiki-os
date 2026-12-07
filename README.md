@@ -11,6 +11,7 @@ Former working name: Community Edition.
 3. Retrieval is read-only: the connector exposes `search`, `read`, `list` and `status`, never a write.
 4. New knowledge enters through reviewed capture (propose, then approve), so the agent never edits your notes on its own.
 5. Calibrate skills record how the agent should work for you: register, sources, limits.
+6. The [section-report skill](skills/section-report/SKILL.md) turns a work session into one local, interactive page of what is done, what is pending and what waits on you, built only from evidence the session produced.
 
 The wiki-of-notes idea follows Andrej Karpathy's description of an LLM-maintained personal wiki (primary-source citation pending).
 
