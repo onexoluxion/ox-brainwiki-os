@@ -1,27 +1,36 @@
 # OX BrainWiki OS
 
-A private Markdown Wiki, opened in the free Obsidian app, that an AI coding agent can search and read through one read-only MCP connector. Guided onboarding creates Wiki folders, private identity, project cabinets and a reviewed capture workflow.
-Runs on Windows and Apple silicon Macs with macOS 15 or later.
-Former working name: Community Edition.
+[Website](https://bw.onexoluxion.com/) · [Quick start](#install) · [Releases](https://github.com/onexoluxion/ox-brainwiki-os/releases) · [Apache 2.0](LICENSE)
 
-## Method
+![OX BrainWiki OS by One Xoluxion. A free kit to build your business BrainWiki.](docs/media/brainwiki-hero.jpg)
 
-1. Obsidian is the standard desktop component: open the Wiki root as a vault to edit and follow source links. The base app is [free for personal and commercial use](https://obsidian.md/license), separately installed and proprietary. No account, paid Sync/Publish or community plugins are required. Your knowledge lives in local Markdown files. The connector indexes locally; content returned to your chosen agent is subject to that client's model and data settings.
-2. A project cabinet (`PROJECT_INDEX.md` plus a task-and-source guide) routes each task to its authoritative sources instead of duplicating them.
-3. Retrieval is read-only: the connector exposes `search`, `read`, `list` and `status`, never a write.
-4. New knowledge enters through reviewed capture (propose, then approve), so the agent never edits your notes on its own.
-5. Calibrate skills record how the agent should work for you: register, sources, limits.
-6. The [section-report skill](skills/section-report/SKILL.md) turns a work session into one local, interactive page of what is done, what is pending and what waits on you, built only from evidence the session produced.
+**Save your business rules once. Use them in your next AI chat.**
 
-The wiki-of-notes idea follows Andrej Karpathy's description of an LLM-maintained personal wiki (primary-source citation pending).
+OX BrainWiki OS is a free, open-source kit that keeps your playbook in local Markdown files you can open in Obsidian. Connect Codex or Claude Code so it can find your approved rules and show you the source.
+
+Runs on **Windows** and **Apple silicon Macs with macOS 15 or later**.
+
+## Features
+
+- **Your files, in Obsidian.** Edit your Wiki and follow source links in the free desktop app. The kit needs no Obsidian account, paid Sync or Publish plan, or community plugins. [Obsidian license](https://obsidian.md/license)
+- **Read-only retrieval.** The connector indexes locally and gives your AI client four tools: `search`, `read`, `list` and `status`. Your client's model and data settings apply to the content it retrieves. [How retrieval behaves](#how-retrieval-behaves)
+- **An authoritative source for each task.** Project cabinets tell your agent which source to check for a task and where the result belongs. Calibrate skills record your preferred register, sources and limits. [Project cabinets](cabinet/README.md) · [Calibrate](skills/calibrate/SKILL.md)
+- **Review new knowledge before it enters the Wiki.** Capture proposals in Raw, promote approved material into the Wiki and preserve the original in Archive. Guided onboarding sets up those folders, your private identity and a first cabinet. [Onboarding](#onboard)
+- **Summarize a work session.** The section-report skill builds a local interactive page showing what finished, what is pending and what needs your input. [Section report](skills/section-report/SKILL.md)
+
+![A tray for drafts, a checked file in the Wiki folder, and a locked archive box.](docs/media/brainwiki-capture.webp)
 
 ## Install
 
-Install Python 3.12, uv, Git, the [free Obsidian app](https://obsidian.md/download), and your chosen agent client. Keep three separate locations: the clean code clone, your private Wiki vault, and a private runtime folder containing configuration/state/logs. Clone to a short path (for example a top-level folder); on Windows the model cache lives under the state directory and paths longer than 259 characters fail unless long paths are enabled. The connector refuses a state path longer than 136 characters in that case. From the repository root (PowerShell):
+Install Python 3.12, uv, Git, the [free Obsidian app](https://obsidian.md/download), and your chosen agent client. Keep three separate locations: the clean code clone, your private Wiki vault, and a private runtime folder containing configuration/state/logs. On Windows, open PowerShell from a short parent path:
 
 ```powershell
+git clone https://github.com/onexoluxion/ox-brainwiki-os.git
+cd ox-brainwiki-os
 uv sync --frozen --python 3.12
 ```
+
+On Windows, the model cache lives under the state directory. Paths longer than 259 characters fail unless long paths are enabled. With long paths disabled, the connector refuses a state path longer than 136 characters.
 
 Then follow [Onboard](#onboard) to create or adopt the vault before indexing.
 
@@ -139,3 +148,5 @@ The scheduler indexes only what the approved rules allow. The connector remains 
 - Basic Memory by Basic Machines (AGPL-3.0-or-later) supplies indexing and retrieval as a separate CLI process; see THIRD_PARTY_NOTICES.md.
 - MCPVault by Mauricio Wolff / bitbonsai (MIT) informed the architecture; no code copied, no endorsement implied.
 - OX BrainWiki OS is by One Xoluxion, Apache License 2.0 (see LICENSE).
+- One Xoluxion artwork from the [OX BrainWiki OS website](https://bw.onexoluxion.com/) appears in the hero and capture illustrations.
+- The wiki-of-notes idea follows Andrej Karpathy's description of an LLM-maintained personal wiki (primary-source citation pending).
