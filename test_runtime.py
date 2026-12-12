@@ -17,6 +17,7 @@ from unittest.mock import patch
 import sqlite_vec
 if os.name == 'nt':
     import win32api
+import runtime_paths  # noqa: F401
 from index_health import EMBEDDING_IDENTITY, inspect_index
 from ox_retrieval import Retrieval, RuntimeFailure, client_tool
 from runtime_receipt import MAX_RECEIPT_BYTES, SCHEMA, read_receipt, write_receipt

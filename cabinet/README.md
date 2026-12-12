@@ -6,7 +6,7 @@ The skills that operate it ship in `../skills/`: `ox-project-cabinet` builds and
 
 ## Retrieval and the cabinet divide authority
 
-Retrieval (the read-only connector in `../ox_retrieval.py`) locates material: it answers "where is the text that matches this identifier or this question". The cabinet establishes authority: it answers "which source governs this task, as of which date, and where the result belongs". Search rank is not authority, and a reachable historical copy does not repair an inaccessible authoritative source. Neither retrieval nor the cabinet grants permission to act; an order, a payment, a deletion or a configuration change needs its own authorization.
+Retrieval (the read-only connector in `../apps/brainwiki/ox_retrieval.py`) locates material: it answers "where is the text that matches this identifier or this question". The cabinet establishes authority: it answers "which source governs this task, as of which date, and where the result belongs". Search rank is not authority, and a reachable historical copy does not repair an inaccessible authoritative source. Neither retrieval nor the cabinet grants permission to act; an order, a payment, a deletion or a configuration change needs its own authorization.
 
 Read the project entry map, its selected guide and package identity, then the required source. Record authority, evidence coverage and date, and result destination before any authorized work. Distinguish missing, inaccessible and stale sources. Stop the affected action, record the gap, and continue only independent work.
 

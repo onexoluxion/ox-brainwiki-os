@@ -11,7 +11,8 @@ import time
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
 import sqlite_vec
-from ox_retrieval import BASE, Retrieval
+import runtime_paths  # noqa: F401
+from ox_retrieval import APP_DIR, BASE, Retrieval
 
 
 def payload(result):
@@ -32,7 +33,7 @@ def reuse_models(app):
 
 async def through_mcp(app, config):
     transport = StdioTransport(command=sys.executable,
-                              args=[str(BASE/'ox_retrieval.py'), 'serve', '--config', str(config)])
+                              args=[str(APP_DIR/'ox_retrieval.py'), 'serve', '--config', str(config)])
     async with Client(transport) as client:
         assert {t.name for t in await client.list_tools()} == {'search', 'read', 'list', 'status'}
         state = payload(await client.call_tool('status', {}))
