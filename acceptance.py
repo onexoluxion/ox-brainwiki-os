@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import time
 from fastmcp import Client
+import runtime_paths  # noqa: F401
 from ox_retrieval import Retrieval, BASE
 
 def run():
