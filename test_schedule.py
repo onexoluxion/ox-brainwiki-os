@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
+import runtime_paths  # noqa: F401
 import ox_schedule
 from ox_retrieval import Retrieval, RuntimeFailure
 from ox_schedule import Schedule, rules_digest

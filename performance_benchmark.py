@@ -18,6 +18,32 @@ from unittest.mock import patch
 import psutil
 
 SIZES = (10, 100, 1000)
+RUNTIME_FILES = ('ox_retrieval.py', 'index_health.py', 'runtime_receipt.py', 'state_guard.py')
+
+
+def runtime_dirs(code_root):
+    """Folders holding the runtime: the apps/ + packages/ layout, or the flat layout of older checkouts."""
+    app, core = code_root/'apps'/'brainwiki', code_root/'packages'/'retrieval_core'
+    return (app, core) if (app/'ox_retrieval.py').is_file() else (code_root,)
+
+
+def runtime_file(code_root, name):
+    for folder in runtime_dirs(code_root):
+        if (folder/name).is_file():
+            return folder/name
+    raise FileNotFoundError(name)
+
+
+def load_runtime(code_root):
+    """Import ox_retrieval from code_root and prove every runtime module came from there."""
+    dirs = runtime_dirs(code_root)
+    for folder in reversed(dirs):
+        sys.path.insert(0, str(folder))
+    runtime = importlib.import_module('ox_retrieval')
+    allowed = {folder.resolve() for folder in dirs}
+    for name in RUNTIME_FILES:
+        assert Path(importlib.import_module(name[:-3]).__file__).resolve().parent in allowed
+    return runtime
 REPETITIONS = 2
 TEXT = ('The invented calibration station records a reference reading, verifies the '
         'alignment and repeats the controlled procedure. ')
@@ -109,13 +135,12 @@ def verify_workspace(runtime, workspace):
 
 
 def provenance(runtime, code_root, workspace):
-    files = ('ox_retrieval.py', 'index_health.py', 'runtime_receipt.py', 'state_guard.py')
     app = runtime.Retrieval(*corpus(workspace, SIZES[0]))
     with app.state_guard():
         identity = app.identity()
     return {
         'benchmark_driver_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-        'runtime_files_sha256': {name: hashlib.sha256((code_root/name).read_bytes()).hexdigest() for name in files},
+        'runtime_files_sha256': {name: hashlib.sha256(runtime_file(code_root, name).read_bytes()).hexdigest() for name in RUNTIME_FILES},
         'dependencies': {name: version(name) for name in ('basic-memory','fastmcp','fastembed','sqlite-vec','psutil')},
         'model_files_sha256': {name: digest for name,digest in identity.items() if name.startswith('models/')},
         'corpora_sha256': {str(size): hashlib.sha256(b''.join(fixture_bytes(n) for n in range(size))).hexdigest()
@@ -231,7 +256,7 @@ def measure(runtime, code_root, workspace, label, runs, only=None):
         operations['completeness'] = completeness
         config = workspace/str(size)/'config.json'
         def fresh_cli():
-            result = subprocess.run([sys.executable, str(code_root/'ox_retrieval.py'),
+            result = subprocess.run([sys.executable, str(runtime_file(code_root, 'ox_retrieval.py')),
                                      'status', '--config', str(config)],
                                     check=True, capture_output=True, timeout=300)
             value = json.loads(result.stdout)
@@ -305,11 +330,7 @@ def main():
     if args.output.exists():
         parser.error('output already exists; choose a new result path')
     code_root = args.code_root.absolute()
-    sys.path.insert(0, str(code_root))
-    runtime = importlib.import_module('ox_retrieval')
-    assert Path(runtime.__file__).parent == code_root
-    for name in ('index_health', 'runtime_receipt', 'state_guard'):
-        assert Path(importlib.import_module(name).__file__).parent == code_root
+    runtime = load_runtime(code_root)
     workspace = args.workspace.absolute()
     if args.prepare:
         if args.cache_state is None:

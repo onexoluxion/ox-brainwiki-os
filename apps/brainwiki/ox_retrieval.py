@@ -10,6 +10,12 @@ import sys
 import time
 import threading
 import ctypes
+# Shared modules live in packages/retrieval_core; keep their top-level names importable
+# whether this file runs as a script, from another folder or is imported.
+for _folder in (Path(__file__).resolve().parent,
+                Path(__file__).resolve().parents[2]/'packages'/'retrieval_core'):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))
 if os.name == 'nt':
     import msvcrt
     import winreg
@@ -24,7 +30,8 @@ from state_guard import state_guard, guarded
 from index_health import inspect_index
 from runtime_receipt import read_receipt, write_receipt, SCHEMA
 
-BASE = Path(__file__).resolve().parent
+APP_DIR = Path(__file__).resolve().parent  # entry-point scripts
+BASE = APP_DIR.parents[1]  # repository root: fixtures, default state, scheduled-job working folder
 MAX_BYTES = 1024 * 1024
 MAX_MODEL_ENTRIES = 1000
 MAX_MODEL_FILES = 100

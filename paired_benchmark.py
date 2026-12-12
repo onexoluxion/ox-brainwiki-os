@@ -1,7 +1,6 @@
 """Alternate trusted implementations on identical synthetic state to limit time drift."""
 import argparse
 import hashlib
-import importlib
 import json
 from pathlib import Path
 import statistics
@@ -13,10 +12,7 @@ import performance_benchmark as benchmark
 
 
 def worker(code_root, workspace, size, semantic_only=False):
-    sys.path.insert(0, str(code_root))
-    runtime = importlib.import_module('ox_retrieval')
-    for name in ('ox_retrieval', 'index_health', 'runtime_receipt', 'state_guard'):
-        assert Path(importlib.import_module(name).__file__).parent == code_root
+    runtime = benchmark.load_runtime(code_root)
     benchmark.verify_workspace(runtime, workspace)
     root, state = benchmark.corpus(workspace, size)
     app = runtime.Retrieval(root, state)
@@ -30,7 +26,7 @@ def worker(code_root, workspace, size, semantic_only=False):
         with app.state_guard():
             return runtime.inspect_index(state/'bm/memory.db', state/'staging', hashes)
     def fresh_cli():
-        result = subprocess.run([sys.executable, str(code_root/'ox_retrieval.py'),
+        result = subprocess.run([sys.executable, str(benchmark.runtime_file(code_root, 'ox_retrieval.py')),
                                  'status', '--config', str(workspace/str(size)/'config.json')],
                                 check=True, capture_output=True, timeout=300)
         value = json.loads(result.stdout)

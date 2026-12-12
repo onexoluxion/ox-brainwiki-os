@@ -58,12 +58,12 @@ Opt-in, new in runtime 0.4.0, off until the operator runs `enable`. An existing 
 Run from `<repo>` with the same configuration used for manual indexing (macOS: `.venv/bin/python`):
 
 ```powershell
-.venv/Scripts/python.exe ox_schedule.py enable        --config "<runtime>/retrieval.config.json"
-.venv/Scripts/python.exe ox_schedule.py status        --config "<runtime>/retrieval.config.json"
-.venv/Scripts/python.exe ox_schedule.py pause         --config "<runtime>/retrieval.config.json"
-.venv/Scripts/python.exe ox_schedule.py resume        --config "<runtime>/retrieval.config.json"
-.venv/Scripts/python.exe ox_schedule.py approve-rules --config "<runtime>/retrieval.config.json"
-.venv/Scripts/python.exe ox_schedule.py uninstall     --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py enable        --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py status        --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py pause         --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py resume        --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py approve-rules --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py uninstall     --config "<runtime>/retrieval.config.json"
 ```
 
 | Command | Effect |
@@ -76,7 +76,7 @@ Run from `<repo>` with the same configuration used for manual indexing (macOS: `
 | `uninstall` | Removes the job and the schedule records. See [Uninstall and rollback](#uninstall-and-rollback). |
 | `run` | The entry the job calls. An operator can run it for one immediate check. Exit 0 for `refreshed` or `up_to_date`, 2 for `skipped`, `held` or not enabled, 1 for `failed`. |
 
-The job embeds the absolute paths of the interpreter, `ox_schedule.py` and the configuration. Before moving or renaming the clone, the runtime folder or the configuration file, run `uninstall`; run `enable` again at the new location.
+The job embeds the absolute paths of the interpreter, `ox_schedule.py` and the configuration. Before moving or renaming the clone, the runtime folder or the configuration file, run `uninstall`; run `enable` again at the new location. The same applies when updating a clone from before the entry points moved to `apps/brainwiki/`: run `uninstall` with the old `ox_schedule.py` before updating, then `enable` with `apps/brainwiki/ox_schedule.py`.
 
 ### Checks and refreshes
 
@@ -144,7 +144,7 @@ They hold codes, timestamps and the approved rules only, never note content. The
 
 To return to manual indexing only, run step 1 and stop: the vault, `retrieval.config.json`, state/index and client registration are untouched, and `ox_retrieval.py index` continues to work.
 
-1. If automatic indexing was enabled, remove it first, while the clone and configuration still exist: `.venv/Scripts/python.exe ox_schedule.py uninstall --config "<runtime>/retrieval.config.json"` from `<repo>`. This removes the operating-system job and the records in `<runtime>/retrieval.config.json.schedule/`; unexpected extra files in that folder are left for inspection. `status` should then report `not_enabled` and `job.registered: false`.
+1. If automatic indexing was enabled, remove it first, while the clone and configuration still exist: `.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py uninstall --config "<runtime>/retrieval.config.json"` from `<repo>`. This removes the operating-system job and the records in `<runtime>/retrieval.config.json.schedule/`; unexpected extra files in that folder are left for inspection. `status` should then report `not_enabled` and `job.registered: false`.
 2. Remove the connector registration: `claude mcp remove ox-brainwiki` in Claude Code (usage read from `claude mcp remove --help`), or delete the `[mcp_servers.ox-brainwiki]` table from `~/.codex/config.toml` for Codex.
-3. Delete the state directory named in your config (`state`, default `.state-secure` beside `ox_retrieval.py`). Everything the connector writes lives there: `env()` in `ox_retrieval.py` points TEMP, TMP, USERPROFILE, APPDATA, LOCALAPPDATA, BASIC_MEMORY_CONFIG_DIR, BASIC_MEMORY_HOME, HF_HOME and FASTEMBED_CACHE_PATH into the state directory, and `index()` writes only `staging/`, `bm/config.json` and `receipt.json` under it. These connector writes are separate from Obsidian's vault settings/global app data and the agent's authorized onboarding outputs.
+3. Delete the state directory named in your config (`state`, default `.state-secure` at the repository root). Everything the connector writes lives there: `env()` in `ox_retrieval.py` points TEMP, TMP, USERPROFILE, APPDATA, LOCALAPPDATA, BASIC_MEMORY_CONFIG_DIR, BASIC_MEMORY_HOME, HF_HOME and FASTEMBED_CACHE_PATH into the state directory, and `index()` writes only `staging/`, `bm/config.json` and `receipt.json` under it. These connector writes are separate from Obsidian's vault settings/global app data and the agent's authorized onboarding outputs.
 4. Optionally delete the repository clone, including its `.venv/`. Your source notes are never modified by the connector, so there is nothing to roll back in them.
