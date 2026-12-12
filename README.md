@@ -41,7 +41,7 @@ Developer demo only: commands without `--config` use fictional fixtures. Histori
 
 ## Agent connection
 
-After onboarding creates `<runtime>/retrieval.config.json`, register the stdio connector. Replace `<repo>` and `<runtime>` below with absolute paths, preserving unrelated client settings. The entry points live in `apps/brainwiki/`: a registration made before that move points at `<repo>/ox_retrieval.py` and must be updated to the path below. Both Codex CLI and Claude Code passed model-mediated retrieval in the [November 9 clean-vault acceptance](ONBOARDING_VALIDATION.md#full-onboarding-acceptance--2026-11-09); verify your own vault and registration through the chosen client again:
+After onboarding creates `<runtime>/retrieval.config.json`, register the stdio connector. Replace `<repo>` and `<runtime>` below with absolute paths, preserving unrelated client settings. The entry points live in `apps/brainwiki/`: a registration made before that move points at the old `ox_retrieval.py` in the repository root and must be updated to the path below. Both Codex CLI and Claude Code passed model-mediated retrieval in the [November 9 clean-vault acceptance](ONBOARDING_VALIDATION.md#full-onboarding-acceptance--2026-11-09); verify your own vault and registration through the chosen client again:
 
 ```powershell
 claude mcp add ox-brainwiki -- "<repo>/.venv/Scripts/python.exe" "<repo>/apps/brainwiki/ox_retrieval.py" serve --config "<runtime>/retrieval.config.json"
