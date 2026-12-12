@@ -76,6 +76,18 @@ class Bench:
             return sum(self.schedule.task in line for line in listing.splitlines())
         return len(list(self.schedule.plist.parent.glob(f'{self.schedule.label}*'))) if self.schedule.registered() else 0
 
+    def staged(self):
+        """Staged record copies left by a killed writer: name, size, JSON keys and age (no paths)."""
+        found = {}
+        for path in sorted(self.schedule.dir.glob('record-*.tmp')) if self.schedule.dir.is_dir() else []:
+            raw = path.read_bytes()
+            try:
+                keys = sorted(json.loads(raw))
+            except ValueError:
+                keys = None
+            found[path.name] = {'bytes': len(raw), 'keys': keys, 'age_seconds': round(time.time() - path.stat().st_mtime, 1)}
+        return found
+
     def history(self):
         try:
             lines = (self.schedule.dir/'history.jsonl').read_text(encoding='utf-8').splitlines()
@@ -353,9 +365,11 @@ def uninstall_conditions(b, before):
 def uninstall(b):
     before = b.tree()
     job_before = job_state(b)
+    staged_before = b.staged()
     code, status = b.cli('ox_schedule.py', 'uninstall')
     assert (code, status['automatic_indexing'], status['job']['registered']) == (0, 'not_enabled', False), status
-    report = {'job_before_uninstall': job_before, 'conditions': uninstall_conditions(b, before)}
+    report = {'job_before_uninstall': job_before, 'staged_records_before_uninstall': staged_before,
+              'conditions': uninstall_conditions(b, before)}
     if job_before.get('pid', '').isdigit():
         report['job_pid_alive_after_uninstall'] = alive(int(job_before['pid']))
     conditions = report['conditions']
@@ -397,6 +411,8 @@ def main():
         for name, check, kind in CHECKS[:3] if args.seller_only else CHECKS:
             detail = check(bench)
             report['checks'][name] = {'result': 'pass', 'kind': kind, **(detail or {})}
+            if bench.staged():
+                report['checks'][name]['staged_records_after'] = bench.staged()
     except BaseException:
         report['failed_after'] = list(report['checks'])
         report['last_checks'] = bench.history()[-5:]
