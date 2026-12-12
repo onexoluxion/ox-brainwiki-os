@@ -16,7 +16,7 @@ Runs on **Windows** and **Apple silicon Macs with macOS 15 or later**.
 - **Read-only retrieval.** The connector indexes locally and gives your AI client four tools: `search`, `read`, `list` and `status`. Your client's model and data settings apply to the content it retrieves. [How retrieval behaves](#how-retrieval-behaves)
 - **An authoritative source for each task.** Project cabinets tell your agent which source to check for a task and where the result belongs. Calibrate skills record your preferred register, sources and limits. [Project cabinets](cabinet/README.md) · [Calibrate](skills/calibrate/SKILL.md)
 - **Review new knowledge before it enters the Wiki.** Capture proposals in Raw, promote approved material into the Wiki and preserve the original in Archive. Guided onboarding sets up those folders, your private identity and a first cabinet. [Onboarding](#onboard)
-- **Summarize a work session.** The section-report skill builds a local interactive page showing what finished, what is pending and what needs your input. [Section report](skills/section-report/SKILL.md)
+- **Summarize a work session.** The session-report skill (formerly section-report) builds a local interactive page showing what finished, what is pending and what needs your input. [Session report](skills/session-report/SKILL.md)
 
 ![A tray for drafts, a checked file in the Wiki folder, and a locked archive box.](docs/media/brainwiki-capture.webp)
 
