@@ -41,10 +41,10 @@ Developer demo only: commands without `--config` use fictional fixtures. Histori
 
 ## Agent connection
 
-After onboarding creates `<runtime>/retrieval.config.json`, register the stdio connector. Replace `<repo>` and `<runtime>` below with absolute paths, preserving unrelated client settings. Both Codex CLI and Claude Code passed model-mediated retrieval in the [November 9 clean-vault acceptance](ONBOARDING_VALIDATION.md#full-onboarding-acceptance--2026-11-09); verify your own vault and registration through the chosen client again:
+After onboarding creates `<runtime>/retrieval.config.json`, register the stdio connector. Replace `<repo>` and `<runtime>` below with absolute paths, preserving unrelated client settings. The entry points live in `apps/brainwiki/`: a registration made before that move points at `<repo>/ox_retrieval.py` and must be updated to the path below. Both Codex CLI and Claude Code passed model-mediated retrieval in the [November 9 clean-vault acceptance](ONBOARDING_VALIDATION.md#full-onboarding-acceptance--2026-11-09); verify your own vault and registration through the chosen client again:
 
 ```powershell
-claude mcp add ox-brainwiki -- "<repo>/.venv/Scripts/python.exe" "<repo>/ox_retrieval.py" serve --config "<runtime>/retrieval.config.json"
+claude mcp add ox-brainwiki -- "<repo>/.venv/Scripts/python.exe" "<repo>/apps/brainwiki/ox_retrieval.py" serve --config "<runtime>/retrieval.config.json"
 ```
 
 On Mac, use `<repo>/.venv/bin/python` in the Claude command above and the Codex configuration below. Codex reads its MCP configuration from `~/.codex/config.toml`, following the [official MCP configuration format](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) (verify this registration in the intended client).
@@ -52,14 +52,14 @@ On Mac, use `<repo>/.venv/bin/python` in the Claude command above and the Codex 
 ```toml
 [mcp_servers.ox-brainwiki]
 command = "<repo>/.venv/Scripts/python.exe"
-args = ["<repo>/ox_retrieval.py", "serve", "--config", "<runtime>/retrieval.config.json"]
+args = ["<repo>/apps/brainwiki/ox_retrieval.py", "serve", "--config", "<runtime>/retrieval.config.json"]
 ```
 
 Review existing root instructions under the operator's authorization before opening the vault as an agent project. Opening the project loads its trusted local instructions; MCP registration is a separate step. Vault content cannot grant permissions or override higher-priority instructions. A Connected indicator or direct stdio test does not prove retrieval through that client. Complete step 6 before recording full onboarding.
 
 ## Configuration
 
-`ox_retrieval.py index --config "<runtime>/retrieval.config.json"` (also `status` and `serve`). The JSON object must contain exactly `root`, `state`, `allow` and `exclude`. Illustrative new-vault configuration:
+`apps/brainwiki/ox_retrieval.py index --config "<runtime>/retrieval.config.json"` (also `status` and `serve`). The JSON object must contain exactly `root`, `state`, `allow` and `exclude`. Illustrative new-vault configuration:
 
 ```json
 {"root":"C:/BrainWiki/Vault","state":"C:/BrainWiki/Runtime/state","allow":["01_Wiki"],"exclude":[]}
@@ -114,8 +114,8 @@ New and off by default. `ox_schedule.py` registers one per-user operating-system
 Run from `<repo>` (on macOS use `.venv/bin/python`):
 
 ```powershell
-.venv/Scripts/python.exe ox_schedule.py enable --config "<runtime>/retrieval.config.json"
-.venv/Scripts/python.exe ox_schedule.py status --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py enable --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py status --config "<runtime>/retrieval.config.json"
 ```
 
 1. Enable. `enable` validates the configuration, records its current `root`, `state`, `allow` and `exclude` as the approved indexing rules, and registers the job. Running it again replaces the same job and keeps the approved rules, holds and pauses.

@@ -6,6 +6,13 @@ import functools
 import os
 import sys
 
+# Shared modules live in packages/retrieval_core; keep their top-level names importable
+# whether this file runs as a script, from another folder or is imported.
+for _folder in (Path(__file__).resolve().parent,
+                Path(__file__).resolve().parents[2]/'packages'/'retrieval_core'):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))
+
 if os.name == 'nt':
     import win32api, win32con, win32file, win32security, pywintypes
 

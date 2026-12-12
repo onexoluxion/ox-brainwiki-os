@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import runtime_paths  # noqa: F401
 import ox_retrieval as runtime
 import performance_benchmark as benchmark
 import index_health
