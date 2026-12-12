@@ -290,6 +290,17 @@ class ScheduleCase(unittest.TestCase):
         self.assertEqual((self.config.read_bytes(), note.read_text(encoding='utf-8')), (before, 'kept'))
         self.assertEqual(self.schedule.uninstall()['automatic_indexing'], 'not_enabled')
 
+    def test_uninstall_removes_a_record_staged_by_a_killed_writer(self):
+        self.schedule.enable()
+        (self.schedule.dir/'record-abc123.tmp').write_bytes(b'')  # killed before os.replace
+        unexpected = self.schedule.dir/'operator-notes.txt'
+        unexpected.write_text('kept', encoding='utf-8')
+        self.schedule.uninstall()
+        self.assertEqual(sorted(p.name for p in self.schedule.dir.iterdir()), ['operator-notes.txt'])
+        unexpected.unlink()
+        self.schedule.uninstall()
+        self.assertFalse(self.schedule.dir.exists())
+
     def test_commands_other_than_enable_require_enabling(self):
         for command in ('pause', 'resume', 'approve-rules'):
             self.assertEqual(ox_schedule.main([command, '--config', str(self.config)]), 1)
