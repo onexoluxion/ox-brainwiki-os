@@ -1,9 +1,9 @@
 ---
-name: section-report
-description: Drafts an interactive HTML report of a work session's done and pending items (section report) as a dated local page, and publishes it as a private claude.ai artifact when the agent has artifact tools. Use when the user asks for a section report or session report, an HTML or interactive report of the work done and pending, a recap page of what was finished and what is left, or to update an existing section report.
+name: session-report
+description: Drafts an interactive HTML report of a work session's done and pending items (session report, formerly section report) as a dated local page, and publishes it as a private claude.ai artifact when the agent has artifact tools. Use when the user asks for a section report or session report, an HTML or interactive report of the work done and pending, a recap page of what was finished and what is left, or to update an existing section report.
 ---
 
-# Section report
+# Session report
 
 Authored for One Xoluxion / OX BrainWiki; shipped with OX BrainWiki OS under the repository license.
 
@@ -11,7 +11,7 @@ One page that tells the reader where the session stands: the finding first, a fe
 
 ## Rules
 
-1. **Only what happened.** Every item, figure, id and claim, the headline and lede included, comes from this session's tool results or files on disk. A number that is not in context stays out; a check that did not run is Pending, not Done. A report is read as a record, so a guessed figure is worse than a missing one.
+1. **Only what happened.** Every item, figure, id and claim, the headline and lede included, comes from this session's tool results or files on disk. A number that is not in context stays out; a check that did not run is Pending, not Done. A figure that can change after you read it (a hash, a check state, a live count) carries its read time in the item detail, so the reader can tell when it went stale. A report is read as a record, so a guessed figure is worse than a missing one.
 2. **Pending versus owner.** `pending` is work still ours to do; `owner` is work that waits on the person (a decision, a sign-in, a send, anything a gate refused). Name what they must do and where, because the owner group is their to-do list. A fact that needs no action (a skipped row, a known gap) goes in the detail of the item it belongs to.
 3. **Chart and stages only when they fit.** Add the before/after chart only when the session moved a key number; add the stage track only when the work ran in phases, each starting from the one before (inspect, fix, verify), not as parallel workstreams. Otherwise omit the key: an empty or forced chart reads as a finding that is not there.
 4. **Brand.** Use `neutral` unless the user asks for the One Xoluxion house style (`ox`).
@@ -26,7 +26,7 @@ One page that tells the reader where the session stands: the finding first, a fe
 ## Workflow
 
 ```text
-Section report progress:
+Session report progress:
 - [ ] 1 Inventory the session
 - [ ] 2 Write the data file
 - [ ] 3 Build the page
@@ -50,6 +50,7 @@ Section report progress:
 - Claude with artifact tools, first publish of the session: read the artifact guide, then publish the page as a private artifact (title from `title`).
 - Updating an existing report: when this session's data file still exists and the live artifact is the one you last published, edit the data file, rebuild, copy the page over the local copy and republish it, so the artifact and the local copy come from one source. Otherwise (no data file, or someone published since) apply the same edits to the live version and to the local copy; never republish a stale local copy over a newer artifact.
 - No artifact tools (for example Codex): stop at the local copy and say the artifact was not published.
+- When the artifact tools can list the served files with their hashes, confirm the served page's SHA-256 equals the local copy's (`Get-FileHash -Algorithm SHA256` or `sha256sum`). After an in-place text edit the bytes differ by design: then read the live page back and confirm it shows the same items as the local copy.
 - Done when the local path (and the artifact link, if published) is reported with what the page shows in one or two lines.
 
 Changing this skill: re-run the prompts in [evals/evals.md](evals/evals.md) in a fresh session.

@@ -1,4 +1,4 @@
-"""Build a section report HTML page from a JSON data file.
+"""Build a session report HTML page from a JSON data file.
 
 Usage: python build_report.py DATA.json OUT.html
 
