@@ -28,6 +28,7 @@ HISTORY_LINES = 200
 BOOT_TOLERANCE = 120  # seconds; boot time is derived from uptime and can drift slightly
 RECORDS = ('schedule.json', 'hold.json', 'run.json', 'last.json', 'success.json',
            'history.jsonl', 'job.xml')
+TEMP_PREFIX, TEMP_SUFFIX = 'record-', '.tmp'  # write() stages each record here before the atomic replace
 TRANSIENT = (OSError,)
 if os.name == 'nt':
     import ctypes
@@ -106,8 +107,8 @@ class Schedule:
             return None, 'unreadable'
 
     def write(self, name, data):
-        with tempfile.NamedTemporaryFile(mode='wb', dir=self.dir, prefix='record-',
-                                         suffix='.tmp', delete=False) as stream:
+        with tempfile.NamedTemporaryFile(mode='wb', dir=self.dir, prefix=TEMP_PREFIX,
+                                         suffix=TEMP_SUFFIX, delete=False) as stream:
             temporary = Path(stream.name)
             stream.write(json.dumps(data, allow_nan=False).encode('utf-8'))
             stream.flush()
@@ -310,6 +311,10 @@ class Schedule:
         if self.dir.is_dir():  # check_folder() already refused links and junctions
             for name in RECORDS:
                 self.remove(name)
+            # A writer killed between staging and replacing a record (a test's kill, or launchd
+            # stopping a running check when the job is replaced) leaves its staged copy behind.
+            for staged in self.dir.glob(f'{TEMP_PREFIX}*{TEMP_SUFFIX}'):
+                staged.unlink(missing_ok=True)
             try:
                 self.dir.rmdir()
             except OSError:
