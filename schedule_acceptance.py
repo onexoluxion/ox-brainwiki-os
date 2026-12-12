@@ -20,7 +20,8 @@ import time
 
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
-from ox_retrieval import BASE, Retrieval, load_config
+import runtime_paths  # noqa: F401
+from ox_retrieval import APP_DIR, BASE, Retrieval, load_config
 from ox_schedule import Schedule, TRANSIENT
 from runtime_acceptance import payload, reuse_models
 
@@ -58,7 +59,7 @@ class Bench:
         self.config.write_bytes(json.dumps(rules, indent=1).replace('\n', newline).encode('utf-8'))
 
     def cli(self, script, command):
-        done = subprocess.run([sys.executable, str(BASE/script), command, '--config', str(self.config)],
+        done = subprocess.run([sys.executable, str(APP_DIR/script), command, '--config', str(self.config)],
                               capture_output=True, text=True, timeout=900)
         try:
             return done.returncode, json.loads(done.stdout)
@@ -166,7 +167,7 @@ class Bench:
 
     async def _query(self, calls):
         transport = StdioTransport(command=sys.executable,
-                                   args=[str(BASE/'ox_retrieval.py'), 'serve', '--config', str(self.config)])
+                                   args=[str(APP_DIR/'ox_retrieval.py'), 'serve', '--config', str(self.config)])
         results = []
         async with Client(transport) as client:
             assert {t.name for t in await client.list_tools()} == {'search', 'read', 'list', 'status'}
@@ -238,7 +239,7 @@ def overlap(b):
         b.scheduled('skipped', 'writer_busy')
         assert b.cli('ox_schedule.py', 'status')[1]['automatic_indexing'] == 'in_progress'
     b.writer_free()
-    manual = subprocess.Popen([sys.executable, str(BASE/'ox_retrieval.py'), 'index', '--config', str(b.config)],
+    manual = subprocess.Popen([sys.executable, str(APP_DIR/'ox_retrieval.py'), 'index', '--config', str(b.config)],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     b.writer_held()
     code, entry = b.cli('ox_schedule.py', 'run')
@@ -285,7 +286,7 @@ def exclusion_change(b):
 
 def killed_run(b, date):
     b.set_date(date)
-    run = subprocess.Popen([sys.executable, str(BASE/'ox_schedule.py'), 'run', '--config', str(b.config)],
+    run = subprocess.Popen([sys.executable, str(APP_DIR/'ox_schedule.py'), 'run', '--config', str(b.config)],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.time() + 120
     while not (b.schedule.dir/'run.json').exists():
