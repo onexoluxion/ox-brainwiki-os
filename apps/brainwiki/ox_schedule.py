@@ -18,7 +18,7 @@ import tempfile
 import time
 from xml.sax.saxutils import escape
 
-from ox_retrieval import BASE, Retrieval, RuntimeFailure, parse_config
+from ox_retrieval import APP_DIR, BASE, Retrieval, RuntimeFailure, parse_config
 
 INTERVAL_SECONDS = 300
 SCHEMA = 1
@@ -192,7 +192,7 @@ class Schedule:
 
     def register(self):
         """Create or replace the single job for this configuration."""
-        script = BASE/'ox_schedule.py'
+        script = APP_DIR/'ox_schedule.py'
         if os.name == 'nt':
             sid = state_guard.win32security.ConvertSidToStringSid(state_guard.SID)
             start = time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(time.time() + 60))

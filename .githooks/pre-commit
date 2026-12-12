@@ -1,0 +1,19 @@
+#!/bin/sh
+# Refuse a commit when the unit suite fails (imports, moved files, documented paths).
+# Enable once per clone: git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if [ -x .venv/Scripts/python.exe ]; then
+    run() { .venv/Scripts/python.exe "$@"; }
+elif [ -x .venv/bin/python ]; then
+    run() { .venv/bin/python "$@"; }
+elif command -v uv >/dev/null 2>&1; then
+    run() { uv run --frozen --python 3.12 python "$@"; }
+else
+    echo "pre-commit: no .venv and no uv; run 'uv sync --frozen' first" >&2
+    exit 1
+fi
+if ! run -m unittest discover -q >/dev/null 2>"${TMPDIR:-/tmp}/ox-precommit.log"; then
+    tail -n 30 "${TMPDIR:-/tmp}/ox-precommit.log" >&2
+    echo "pre-commit: unit tests failed; commit refused" >&2
+    exit 1
+fi

@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 if os.name == 'nt':
     import win32api, win32security
+import runtime_paths  # noqa: F401
 from ox_retrieval import Retrieval, pinned_directories, RuntimeFailure
 from state_guard import validate_acl
 

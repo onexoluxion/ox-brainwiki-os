@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+import runtime_paths  # noqa: F401
 from ox_retrieval import Retrieval
 
 class Boundaries(unittest.TestCase):
