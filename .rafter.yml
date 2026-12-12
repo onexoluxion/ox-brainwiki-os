@@ -24,6 +24,9 @@ scan:
     - "package-lock.json"
     - "pnpm-lock.yaml"
     - "yarn.lock"
+    # Benchmark record: sha256 hashes of the Qdrant bge-small model files keyed
+    # by model path (201 generic-api-key false positives, triaged 2026-12-12).
+    - "performance_results.json"
     # Compiled/generated output that is not source of truth.
     - "*.node"
     - "*.dll"
