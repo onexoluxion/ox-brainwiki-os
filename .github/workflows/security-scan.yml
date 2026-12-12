@@ -1,0 +1,87 @@
+# Quota-aware Rafter workflow (default for all projects, adopted 2026-09-23;
+# draft gate adopted 2026-10-13). Copy to <repo>/.github/workflows/security-scan.yml.
+# - rafter-secrets: free, offline, runs on every PR event below and on dispatch.
+# - rafter (remote SAST/SCA, spends 1 fast scan): drafts never spend a scan; a
+#   PR is scanned on ready_for_review and on pushes after it is ready, when it
+#   changes code. `opened` is not a trigger: open PRs as drafts, mark ready once.
+#   push-to-main is NOT a trigger (a merged PR was already scanned as a PR);
+#   weekly Monday main scan and workflow_dispatch stay.
+#   Record: ox-brainwiki-vault
+#   03_Operations/decisions/2026-10-13-rafter-draft-gate-and-codex-advisory.md
+# - paths-ignore must NOT be combined with making `rafter` a required status
+#   check: a docs-only PR would then never report the check and could not merge.
+name: Security Scan
+on:
+  pull_request:
+    types: [ready_for_review, synchronize, reopened]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '**/docs/**'
+      - '**/*.txt'
+  schedule:
+    - cron: "0 9 * * 1"   # Monday 09:00 UTC, one main scan per week
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          predicate-quantifier: every   # required for the '!' exclusions to work
+          filters: |
+            code:
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!**/*.txt'
+              - '!**/*.png'
+              - '!**/*.jpg'
+
+  rafter:
+    needs: [changes]
+    # Draft gate (2026-10-13): a synchronize event on a draft must not spend a
+    # unit; synchronize on a ready PR does scan. Do not make this job a
+    # required status check while paths-ignore is set (see header).
+    if: >-
+      always() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (
+        github.event_name == 'schedule' ||
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'pull_request' &&
+         !github.event.pull_request.draft &&
+         needs.changes.outputs.code == 'true')
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Raftersecurity/rafter-cli/github-action@v1
+        with:
+          api-key: ${{ secrets.RAFTER_API_KEY }}
+
+  rafter-secrets:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @rafter-security/cli
+      - run: rafter secrets .
