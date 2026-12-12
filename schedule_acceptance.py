@@ -316,15 +316,60 @@ def manual_pause(b):
     b.retrieved('2031-03-26')
 
 
+def job_state(b):
+    """The OS job's state and pid, if it is loaded (no paths)."""
+    if os.name == 'nt':
+        return {}
+    done = subprocess.run(['/bin/launchctl', 'print', f'{b.schedule._domain()}/{b.schedule.label}'],
+                          capture_output=True, text=True, timeout=60)
+    state = {'print_exit': done.returncode}
+    for line in done.stdout.splitlines():
+        key, _, value = line.strip().partition(' = ')
+        if key in ('state', 'pid', 'runs', 'last exit code', 'last terminating signal') and key not in state:
+            state[key] = value
+    return state
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def uninstall_conditions(b, before):
+    """Which of the three uninstall conditions hold; names only, never paths."""
+    folder = b.schedule.dir
+    entries = sorted(os.listdir(folder)) if folder.is_dir() else None
+    after = b.tree()
+    return {'jobs_zero': b.jobs() == 0, 'folder_gone': not folder.exists(), 'tree_unchanged': after == before,
+            'folder_entries': entries,
+            'tree_changed': sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))}
+
+
 def uninstall(b):
     before = b.tree()
+    job_before = job_state(b)
     code, status = b.cli('ox_schedule.py', 'uninstall')
     assert (code, status['automatic_indexing'], status['job']['registered']) == (0, 'not_enabled', False), status
-    assert b.jobs() == 0 and not b.schedule.dir.exists() and b.tree() == before
+    report = {'job_before_uninstall': job_before, 'conditions': uninstall_conditions(b, before)}
+    if job_before.get('pid', '').isdigit():
+        report['job_pid_alive_after_uninstall'] = alive(int(job_before['pid']))
+    conditions = report['conditions']
+    if not (conditions['jobs_zero'] and conditions['folder_gone'] and conditions['tree_unchanged']):
+        report['job_after_uninstall'] = job_state(b)
+        for wait in (5, 20):  # transient or lasting?
+            time.sleep(wait)
+            report[f'conditions_after_{wait}s_more'] = uninstall_conditions(b, before)
+        raise AssertionError(json.dumps(report))
     assert b.cli('ox_retrieval.py', 'status')[1]['fresh'] is True  # the index is preserved
     b.set_date('2031-03-27')
     assert b.cli('ox_retrieval.py', 'index')[0] == 0  # the manual workflow still works
     b.retrieved('2031-03-27')
+    return {'evidence': report}
 
 
 CHECKS = [('upgrade_keeps_manual_install', upgrade, 'native'),
