@@ -12,7 +12,7 @@
 | `lede` | yes | Two or three sentences: the project, the date, what is live and what holds. Plain text; wrap ids and paths in `backticks`. |
 | `figures` | yes | 2 to 4 `{ "value": "1,200", "label": "seed packets received" }`. The page adds a fifth, "items still open", counted live. |
 | `stages` | no | 3 to 5 `{ "name": "Fix and ship", "note": "PR #12 merged", "state": "done" }`. `state` is `done`, `now` (the stage under way) or `next`. Omit the key when the session had one phase. |
-| `chart` | no | `{ "title", "note", "rows": [{ "label", "before", "after", "note" }] }`, a before/after dumbbell. `before` and `after` are numbers of 0 or more; a row `note` is hidden below 420 px, so nothing essential goes there. Omit the key when no key number moved. |
+| `chart` | no | `{ "title", "note", "rows": [{ "label", "before", "after", "note" }] }`, a before/after dumbbell. `before` and `after` are numbers of 0 or more; a row `note` is hidden below 420 px, so nothing essential goes there. All rows share one scale: keep them within about 10× of each other, or a small row's two labels collide at phone width; put a small-scale figure in `note` instead. Omit the key when no key number moved. |
 | `groups` | yes | `[{ "id": "wo", "title": "Work order WO-2048", "items": [...] }]`. `id` is letters and digits only. |
 | `groups[].items` | yes | `[state, title, detail]`. `state` is `done`, `pending` (still ours to do) or `owner` (waits on the owner). `title` is plain text; `detail` is plain text with `backticks` around ids, hashes and paths. Titles are unique within a group, because they key the saved ticks. |
 | `sources` | yes | One string per line of the footer: reports, notes, connectors read, with dates, plain text with `backticks`. |

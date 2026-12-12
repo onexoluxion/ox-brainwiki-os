@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <style>
-/* Section report template. Everything on the page is rendered from the REPORT object in the script below;
+/* Session report template. Everything on the page is rendered from the REPORT object in the script below;
    build_report.py fills it from a JSON file. data-brand="ox" uses the One Xoluxion palette (Red Hat type
    when installed locally, else the system font), data-brand="neutral" a plain slate palette and system type.
    The page loads nothing from the network. */
@@ -159,7 +159,7 @@ if (C && C.rows && C.rows.length) {
   const W = s.clientWidth, H = s.clientHeight, L = W < 420 ? 64 : 80, R = 24;
   const x = v => L + (W - L - R) * v / max, rowH = (H - 34) / C.rows.length;
   let o = '';
-  ticksX.forEach(t => { const tx = x(t); o += `<line x1="${tx}" x2="${tx}" y1="6" y2="${H - 26}" stroke="${grid}"/><text x="${tx}" y="${H - 8}" fill="${soft}" font-size="13" text-anchor="middle">${t.toLocaleString()}</text>`; });
+  ticksX.forEach(t => { const tx = x(t); o += `<line x1="${tx}" x2="${tx}" y1="6" y2="${H - 26}" stroke="${grid}"/><text x="${tx}" y="${H - 8}" fill="${soft}" font-size="13" text-anchor="middle" class="tk">${t.toLocaleString()}</text>`; });
   C.rows.forEach((d, i) => {
    const y = 14 + rowH * i + rowH / 2, xa = x(d.before), xb = x(d.after);
    o += `<text x="0" y="${y + 5}" fill="#fff" font-size="15" font-weight="700">${esc(d.label)}</text>`;
@@ -170,8 +170,15 @@ if (C && C.rows && C.rows.length) {
    if (W >= 420 && d.note) o += `<text x="${(xa + xb) / 2}" y="${y + 24}" fill="${soft}" font-size="13" text-anchor="middle">${esc(d.note)}</text>`;
   });
   s.innerHTML = o;
+  // A centred label on the last tick, or on a value at the axis maximum, runs past the right edge and is cut off: pull only that label in.
+  s.querySelectorAll('text').forEach(t => { const b = t.getBBox(), over = b.x + b.width - (W - 1); if (over > 0) t.setAttribute('x', +t.getAttribute('x') - over); });
+  // With five ticks at phone width, the pulled-in last tick label can touch its neighbour: move each tick label left just enough to keep a 4 px gap.
+  const tickLabels = [...s.querySelectorAll('.tk')];
+  for (let i = tickLabels.length - 2; i >= 0; i--) { const over = tickLabels[i].getBBox().x + tickLabels[i].getBBox().width + 4 - tickLabels[i + 1].getBBox().x; if (over > 0) tickLabels[i].setAttribute('x', +tickLabels[i].getAttribute('x') - over); }
  };
  new ResizeObserver(draw).observe(s);
+ // A locally installed font can finish loading after the first draw and widen the labels, so measure again once fonts are ready.
+ if (document.fonts) document.fonts.ready.then(draw);
 }
 }
 </script>

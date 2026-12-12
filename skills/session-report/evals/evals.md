@@ -1,4 +1,4 @@
-# Section report test prompts
+# Session report test prompts
 
 Run each in a fresh session that already holds some finished work (a merged PR, an updated file, an open question for the owner). Baseline without the skill, recorded 2026-12-06 in the originating workspace: the agent hand-wrote a ~16 KB single-file page, chose its own layout and item states, and needed the user to name the delivery (artifact, local file) afterwards.
 
