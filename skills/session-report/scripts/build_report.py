@@ -5,8 +5,11 @@ Usage: python build_report.py DATA.json OUT.html
 Checks the data against the shape in references/data-format.md, then fills
 assets/report-template.html. Standard library only, Python 3.8+.
 """
+import datetime
 import json
+import os
 import pathlib
+import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -14,6 +17,15 @@ TEMPLATE = HERE.parent / "assets" / "report-template.html"
 STATES = {"done", "pending", "owner"}
 STAGE_STATES = {"done", "now", "next"}
 SEE = "See references/data-format.md."
+def strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from strings(v)
 
 
 def fail(msg):
@@ -21,11 +33,54 @@ def fail(msg):
     sys.exit(1)
 
 
-def text(value, where):
+def text(value, where, code=False):
     if not isinstance(value, str) or not value.strip():
         fail(f"{where} must be non-empty text. {SEE}")
     if "<code>" in value:
         fail(f"{where} holds <code>: write `backticks` instead; HTML is shown as plain text. {SEE}")
+    # Only the lede, item details and sources turn backticks into code spans; anywhere else they show literally.
+    if not code and "`" in value:
+        fail(f"{where} holds a backtick, which shows literally there; only the lede, item details and sources format `code`. {SEE}")
+
+
+ZONES = {"UTC": 0, "EST": -5, "EDT": -4}
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?\s*(UTC|EST|EDT)\b(?:,?\s+(%s)\s+(\d{1,2})\b)?" % "|".join(MONTHS), re.I)
+
+
+def check_clock(d):
+    """A read time later than now was guessed, not read. Needs the optional 'date' key (YYYY-MM-DD)."""
+    day = d.get("date")
+    if day is None:
+        return
+    try:
+        base = datetime.date.fromisoformat(day)
+    except (TypeError, ValueError):
+        fail(f"date must be YYYY-MM-DD, got '{day}'. {SEE}")
+    now_env = os.environ.get("REPORT_NOW")  # for tests only: an ISO time with offset
+    now = datetime.datetime.fromisoformat(now_env) if now_env else datetime.datetime.now(datetime.timezone.utc)
+    if now.tzinfo is None:
+        fail("REPORT_NOW needs a UTC offset, for example 2026-12-14T05:00+00:00.")
+    for s in strings(d):
+        for m in CLOCK.finditer(s):
+            h, mi, ampm, zone, mon, dom = m.groups()
+            h, mi = int(h), int(mi)
+            if ampm:
+                h = h % 12 + (12 if ampm.upper() == "PM" else 0)
+            if h > 23 or mi > 59:
+                continue
+            on = base
+            if mon:
+                mo = MONTHS.index(mon.title()) + 1
+                try:  # a month more than 6 ahead of the report date belongs to the year before
+                    on = base.replace(year=base.year - (mo - base.month > 6), month=mo, day=int(dom))
+                except ValueError:
+                    fail(f"'{m.group(0)}' names a day that does not exist. {SEE}")
+            tz = datetime.timezone(datetime.timedelta(hours=ZONES[zone.upper()]))
+            at = datetime.datetime(on.year, on.month, on.day, h, mi, tzinfo=tz)
+            if at > now + datetime.timedelta(minutes=2):
+                fail(f"'{m.group(0)}' is later than now ({now.isoformat(timespec='minutes')}): take times from `date` or a tool result. "
+                     f"For a time on another day, write the day after it, for example '06:53 EST Dec 14'. {SEE}")
 
 
 def items_of(value, where):
@@ -40,7 +95,7 @@ def check(d):
     for key in ("id", "title", "brand", "owner", "headline", "lede"):
         if key not in d:
             fail(f"missing top-level key '{key}'. {SEE}")
-        text(d[key], key)
+        text(d[key], key, code=(key == "lede"))
     if d["brand"] not in ("ox", "neutral"):
         fail(f"brand must be 'ox' or 'neutral', got '{d['brand']}'.")
     for i, f in enumerate(items_of(d.get("figures"), "figures")):
@@ -48,7 +103,7 @@ def check(d):
             fail(f"figures[{i}] needs 'value' and 'label'. {SEE}")
         text(f.get("label"), f"figures[{i}].label")
     for i, s in enumerate(items_of(d.get("sources"), "sources")):
-        text(s, f"sources[{i}]")
+        text(s, f"sources[{i}]", code=True)
     seen = set()
     for g in items_of(d.get("groups"), "groups"):
         if not isinstance(g, dict):
@@ -67,7 +122,7 @@ def check(d):
             if it[0] not in STATES:
                 fail(f"group '{gid}' item {i}: state '{it[0]}' is not one of {sorted(STATES)}.")
             text(it[1], f"group '{gid}' item {i} title")
-            text(it[2], f"group '{gid}' item {i} detail")
+            text(it[2], f"group '{gid}' item {i} detail", code=True)
             # A tick is saved under the group id and item title, so it follows the item when a report is updated.
             if it[1] in titles:
                 fail(f"group '{gid}' has two items titled '{it[1]}'; titles key the saved ticks.")
@@ -105,6 +160,7 @@ def main():
     except json.JSONDecodeError as e:
         fail(f"{src} is not valid JSON: {e}")
     check(data)
+    check_clock(data)
     # "</" would end the <script> block early and "<!--" can change how it parses; JSON allows the escaped forms.
     try:
         blob = json.dumps(data, ensure_ascii=False, indent=1, allow_nan=False)

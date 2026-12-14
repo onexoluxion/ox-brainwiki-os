@@ -1,0 +1,66 @@
+// Headless check of a built session report: node check_report.mjs <report.html> [screenshot-dir]
+// Serves the one file on 127.0.0.1 and opens it in headless Chrome at 1366 and 390 px and checks: no horizontal overflow,
+// each filter chip changes the list, search narrows it, ticking a box moves the open count, no console errors.
+// Needs Node 22+ and Chrome. Exits 0 on pass, 1 on fail. Starts its own Chrome profile, so it never collides
+// with a browser another session holds.
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+
+const [file, shots] = process.argv.slice(2);
+if (!file || !existsSync(file)) { console.log('usage: node check_report.mjs <report.html> [screenshot-dir]'); process.exit(2); }
+const CHROME = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && existsSync(p));
+if (!CHROME) { console.log('FAIL: Chrome not found (set CHROME_PATH)'); process.exit(1); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const page = resolve(file), name = basename(page);
+const server = createServer(async (req, res) => { // serves the one file only
+  let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { p = ''; }
+  if (p !== '/' + name) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': 'text/html' }); res.end(await readFile(page));
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const url = `http://127.0.0.1:${server.address().port}/${encodeURIComponent(name)}`;
+const profile = mkdtempSync(join(tmpdir(), 'report-check-'));
+const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--disable-background-networking', '--disable-component-update', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const exited = new Promise(r => chrome.once('exit', r));
+let ws; const done = async c => { try { ws?.close(); } catch {} chrome.kill(); server.close();
+  await Promise.race([exited, sleep(3000)]); try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} process.exit(c); };
+setTimeout(() => { console.log('FAIL: timed out after 80 s'); done(1); }, 80000).unref();
+const wsUrl = await new Promise(res => { let b = ''; chrome.stderr.on('data', d => { b += d; const m = b.match(/DevTools listening on (ws:\/\/\S+)/); if (m) res(m[1]); }); });
+const port = new URL(wsUrl).port;
+let tgt; for (let i = 0; i < 40 && !tgt; i++) { try { tgt = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page'); } catch {} if (!tgt) await sleep(250); }
+if (!tgt) { console.log('FAIL: Chrome opened no page target'); await done(1); }
+ws = new WebSocket(tgt.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
+let id = 0; const pend = new Map(), errs = [];
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m.result || m.error); pend.delete(m.id); }
+  if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.text); if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errs.push('console.error'); };
+const send = (method, params = {}) => new Promise(r => { pend.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+const ev = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true })).result?.value;
+await send('Runtime.enable'); await send('Page.enable');
+if (shots) mkdirSync(shots, { recursive: true });
+let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
+for (const w of [1366, 390]) {
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 500 });
+  await send('Page.navigate', { url }); await sleep(1500);
+  const r = await ev(`(()=>{const d=document.documentElement,q=s=>document.querySelector(s),boxes=()=>[...document.querySelectorAll('#list input[type=checkbox]')].filter(x=>x.offsetParent);
+    const over=[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&!e.closest('svg')&&e.getBoundingClientRect().right>innerWidth+1).length;
+    const out={scrollW:d.scrollWidth,innerW:innerWidth,over,all:boxes().length,chips:[],open0:q('#openN').textContent};
+    for(const c of document.querySelectorAll('.chip')){c.click();out.chips.push(c.textContent.trim()+'='+boxes().length)}
+    document.querySelectorAll('.chip')[0].click();
+    const word=(document.querySelector('#list code')?.textContent||'').slice(0,12),s=q('#q');out.word=word;
+    if(word){s.value=word;s.dispatchEvent(new Event('input',{bubbles:true}));out.found=boxes().length;s.value='';s.dispatchEvent(new Event('input',{bubbles:true}))}
+    const box=boxes().find(x=>!x.disabled);if(box){box.click();out.open1=q('#openN').textContent;box.click();out.open2=q('#openN').textContent}
+    return out})()`);
+  if (shots) { const s = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); writeFileSync(join(shots, `report-${w}.png`), Buffer.from(s.data, 'base64')); }
+  ok(r.scrollW <= r.innerW && r.over === 0, `${w}px: no horizontal overflow (${r.scrollW} <= ${r.innerW}, ${r.over} elements past the edge)`);
+  ok(r.all > 0 && new Set(r.chips.map(x => x.split('=').pop())).size > 1, `${w}px: ${r.all} items; the filter chips change the list (${r.chips.join(', ')})`);
+  ok(!r.word || (r.found > 0 && r.found < r.all), `${w}px: searching "${r.word}" narrows ${r.all} items to ${r.found}`);
+  ok(r.open1 == null || (+r.open1 === +r.open0 - 1 && r.open2 === r.open0), `${w}px: ticking one box moves the open count ${r.open0} -> ${r.open1} -> ${r.open2}`);
+}
+ok(errs.length === 0, 'no console errors or exceptions' + (errs.length ? ': ' + errs.join('; ') : ''));
+console.log(fail ? fail + ' FAILED' : 'ALL PASS' + (shots ? ' (screenshots in ' + shots + ': look at them, a script cannot judge a mislabelled chart)' : ''));
+done(fail ? 1 : 0);

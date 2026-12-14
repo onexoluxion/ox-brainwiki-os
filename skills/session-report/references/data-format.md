@@ -1,6 +1,6 @@
 # Report data format
 
-`scripts/build_report.py` reads one JSON object with these keys. Every text field is shown as plain text, never HTML, because it often holds text copied from tool results; `backticks` become code spans. The script rejects a file that breaks the shape and says which key is wrong.
+`scripts/build_report.py` reads one JSON object with these keys. Every text field is shown as plain text, never HTML, because it often holds text copied from tool results. `backticks` become code spans in the lede, item details and sources only; the script refuses them anywhere else, where they would show literally. The script rejects a file that breaks the shape and says which key is wrong.
 
 | Key | Required | Value |
 |---|---|---|
@@ -10,6 +10,7 @@
 | `owner` | yes | Who acts on the open items, which is not always the reader (a report sent to an assistant still names the person who decides). Labels the third filter chip "Needs <owner>". |
 | `headline` | yes | The finding, one sentence: what changed and what still waits. Plain text. |
 | `lede` | yes | Two or three sentences: the project, the date, what is live and what holds. Plain text; wrap ids and paths in `backticks`. |
+| `date` | no | The session's day, `YYYY-MM-DD`. With it, the script fails on any `HH:MM EST`, `EDT` or `UTC` time on that day that is later than now, since a time not yet reached was guessed rather than read. A time on another day names its day right after it: `06:53 EST Dec 14`. |
 | `figures` | yes | 2 to 4 `{ "value": "1,200", "label": "seed packets received" }`. The page adds a fifth, "items still open", counted live. |
 | `stages` | no | 3 to 5 `{ "name": "Fix and ship", "note": "PR #12 merged", "state": "done" }`. `state` is `done`, `now` (the stage under way) or `next`. Omit the key when the session had one phase. |
 | `chart` | no | `{ "title", "note", "rows": [{ "label", "before", "after", "note" }] }`, a before/after dumbbell. `before` and `after` are numbers of 0 or more; a row `note` is hidden below 420 px, so nothing essential goes there. All rows share one scale: keep them within about 10× of each other, or a small row's two labels collide at phone width; put a small-scale figure in `note` instead. Omit the key when no key number moved. |
