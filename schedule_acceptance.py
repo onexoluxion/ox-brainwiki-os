@@ -22,7 +22,7 @@ from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
 import runtime_paths  # noqa: F401
 from ox_retrieval import APP_DIR, BASE, Retrieval, load_config
-from ox_schedule import Schedule, TRANSIENT
+from ox_schedule import INTERVAL_SECONDS, Schedule, TRANSIENT
 from runtime_acceptance import payload, reuse_models
 
 NOTE = '01_Wiki/suppliers/harbor-ceramics.md'
@@ -96,10 +96,13 @@ class Bench:
         except (OSError, ValueError):
             return []
 
-    def scheduled(self, outcome, reason=None, natural=False, timeout=240):
-        """Let the registered OS job run and return the check it recorded."""
+    def scheduled(self, outcome, reason=None, natural=False):
+        """Let the registered OS job run and return the check it recorded.
+
+        A refresh records nothing until it ends, so wait longer than one backend call may take:
+        a stuck refresh then shows up as a recorded failure, not as a job that never started."""
         since = time.time()
-        deadline = since + (420 if natural else timeout)
+        deadline = since + self.app.backend_timeout + 60 + (INTERVAL_SECONDS if natural else 0)
         nudged = 0
         self.starts = []  # whether each on-demand start was accepted, for the failure report
         while time.time() < deadline:
@@ -109,6 +112,8 @@ class Bench:
             for entry in self.history():
                 if entry['at'] > since and entry['outcome'] == outcome and (reason is None or entry['reason'] == reason):
                     return entry
+                if entry['at'] > since and entry['outcome'] == 'failed':
+                    raise AssertionError(f'the scheduled refresh failed: {entry}')
             time.sleep(1)
         raise AssertionError(f'no scheduled {outcome}/{reason} check; saw {self.history()[-3:]}')
 
