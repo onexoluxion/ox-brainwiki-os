@@ -18,7 +18,7 @@ Data flow: agent request -> validated tool arguments -> contained local backend;
 |---|---|
 | Search arguments try to escape scope or become flags | Validated scope, argument arrays, `--` before query, result path revalidation |
 | Corrupt state masquerades as a successful index | Bounded strict receipt parsing plus current source, artifact and per-document completeness checks; unknown fails closed |
-| Crash while publishing success | Invalidate first, publish atomically only after indexing and checks; interrupted state requires another manual rebuild |
+| Crash while publishing success | Invalidate first, publish atomically only after indexing and checks; interrupted state requires another rebuild, which first removes and re-adds the notes recorded in `pending.json` |
 | Database or receipt input consumes excessive work | Fixed schema adapter, read-only SQLite, row and byte limits, query deadline/progress guard; existing corpus limits remain |
 | Child fails, hangs or prints sensitive data | Existing job/timeout/output limits; only allowlisted diagnostic metadata reaches the client |
 | State is redirected to another location | Existing private ACLs, no source/state overlap, link rejection, directory pins and exclusive guard remain active |

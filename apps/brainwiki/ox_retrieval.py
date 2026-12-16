@@ -27,8 +27,8 @@ from importlib.metadata import version
 from importlib.metadata import PackageNotFoundError
 from functools import wraps
 from state_guard import state_guard, guarded
-from index_health import inspect_index
-from runtime_receipt import read_receipt, write_receipt, SCHEMA
+from index_health import indexed_digests, inspect_index
+from runtime_receipt import read_pending, read_receipt, write_pending, write_receipt, SCHEMA
 
 APP_DIR = Path(__file__).resolve().parent  # entry-point scripts
 BASE = APP_DIR.parents[1]  # repository root: fixtures, default state, scheduled-job working folder
@@ -542,6 +542,48 @@ class Retrieval:
         result['scope'] = [str(self.root), list(self.allowed), list(self.excluded)]
         return result
 
+    def _write_backend_config(self, stage):
+        config = self.state/'bm'/'config.json'
+        config.parent.mkdir(exist_ok=True)
+        config_bytes = json.dumps({'projects': {'main': {'path': str(stage), 'mode': 'local'}}, 'default_project': 'main', 'auto_update': False, 'ensure_frontmatter_on_sync': False, 'disable_permalinks': True, 'format_on_save': False, 'semantic_embedding_provider':'fastembed', 'semantic_embedding_model':'bge-small-en-v1.5', 'semantic_embedding_threads':2, 'logfire_enabled':False, 'logfire_send_to_logfire':False}).encode('utf-8')
+        _write_if_different(config, config_bytes, 16384)
+
+    def _pending(self, journal, receipt, known):
+        """Notes whose search entries cannot be trusted after an unfinished run.
+
+        The backend records a note as finished before its search rows are written. A run
+        that stops in between leaves an edited note with old search text, and no later run
+        would revisit it."""
+        if journal.exists():
+            names = read_pending(journal)
+            return set(known) if names is None else names
+        # Versions without the journal leave neither file after an unfinished run.
+        if not receipt.exists() and (self.state/'bm'/'memory.db').exists():
+            return set(known)
+        return set()
+
+    def _changing(self, staged, hashes):
+        """Indexed notes the next backend pass will change, remove or move.
+
+        Compare recorded digests, not staged bytes: the backend adds a permalink to its
+        staged copies, so untouched notes differ from their sources. New notes are left
+        out, because the next ordinary pass completes their text and vectors and a long
+        first index must be able to resume."""
+        indexed = indexed_digests(self.state/'bm'/'memory.db', self.state/'staging')
+        if indexed is None:
+            return set(staged)
+        names = {name for name, digests in indexed.items() if hashes.get(name) not in digests}
+        # A removal next to an addition can be recorded as a move of the old entry.
+        if indexed.keys() - hashes.keys():
+            names |= hashes.keys() - indexed.keys()
+        return names
+
+    def _record_pending(self, journal, names):
+        try:
+            write_pending(journal, names)
+        except (OSError, ValueError):
+            self.fail('receipt_write_failed', 'index')
+
     @guarded
     def index(self):
         self._state_scanned = None  # index rewrites state: the next call rescans the tree
@@ -553,10 +595,22 @@ class Retrieval:
         stage = self.state/'staging'
         stage.mkdir(exist_ok=True)
         hashes = self.inventory()
-        receipt = self.state/'receipt.json'
+        receipt, journal = self.state/'receipt.json', self.state/'pending.json'
+        staged = {p.relative_to(stage).as_posix(): p for p in stage.rglob('*')
+                  if p.suffix.lower() == '.md' and p.is_file()}
+        known = staged.keys() | (indexed_digests(self.state/'bm'/'memory.db', stage) or {}).keys()
+        pending = self._pending(journal, receipt, known)
+        self._record_pending(journal, pending)
         receipt.unlink(missing_ok=True)
-        for p in stage.rglob('*.md'):
-            if p.relative_to(stage).as_posix() not in hashes:
+        self._write_backend_config(stage)
+        if pending:
+            # Take these notes out of the index, so the pass below adds them as new ones.
+            for name in pending & staged.keys():
+                staged.pop(name).unlink()
+            self.backend('project', 'index', 'main')
+        self._record_pending(journal, self._changing(staged, hashes))
+        for name, p in staged.items():
+            if name not in hashes:
                 p.unlink()
         for name in hashes:
             source = self.read(name)
@@ -565,10 +619,6 @@ class Retrieval:
             dest = stage/name
             dest.parent.mkdir(parents=True, exist_ok=True)
             _write_if_different(dest, source['content'].encode('utf-8'), MAX_BYTES)
-        config = self.state/'bm'/'config.json'
-        config.parent.mkdir(exist_ok=True)
-        config_bytes = json.dumps({'projects': {'main': {'path': str(stage), 'mode': 'local'}}, 'default_project': 'main', 'auto_update': False, 'ensure_frontmatter_on_sync': False, 'disable_permalinks': True, 'format_on_save': False, 'semantic_embedding_provider':'fastembed', 'semantic_embedding_model':'bge-small-en-v1.5', 'semantic_embedding_threads':2, 'logfire_enabled':False, 'logfire_send_to_logfire':False}).encode('utf-8')
-        _write_if_different(config, config_bytes, 16384)
         self.backend('project', 'index', 'main')
         if self.inventory() != hashes:
             self.fail('source_changed', 'index')
@@ -583,6 +633,7 @@ class Retrieval:
         try:
             write_receipt(receipt, {'schema': SCHEMA, 'hashes': hashes, 'identity': identity,
                                     'indexed_at': time.time(), 'vector_probe': True})
+            journal.unlink()
         except (OSError, ValueError):
             self.fail('receipt_write_failed', 'index')
         return self.status()
