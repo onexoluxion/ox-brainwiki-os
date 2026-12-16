@@ -8,12 +8,14 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 import runtime_paths  # noqa: F401
 import ox_schedule
+import schedule_acceptance
 from ox_retrieval import Retrieval, RuntimeFailure
 from ox_schedule import Schedule, rules_digest
 
@@ -375,6 +377,39 @@ class JobDefinition(unittest.TestCase):
         self.assertEqual((job['Label'], job['StartInterval']), (self.schedule.label, 300))
         self.assertEqual(job['ProgramArguments'][-3:], ['run', '--config', str(self.config)])
         self.assertTrue(all(command[2].startswith('gui/') for command in self.commands))
+
+
+class AcceptanceWait(unittest.TestCase):
+    """The acceptance harness must tell a slow or failed refresh from a job that never started."""
+    def bench(self, history):
+        bench = object.__new__(schedule_acceptance.Bench)
+        bench.app = SimpleNamespace(backend_timeout=300)
+        bench.schedule = SimpleNamespace(start_now=lambda: True)
+        self.now = 1000.0
+        bench.history = lambda: [dict(e, reason=e.get('reason')) for e in history if e['at'] <= self.now]
+        clock = SimpleNamespace(time=lambda: self.now, sleep=self.sleep)
+        patcher = patch.object(schedule_acceptance, 'time', clock)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return bench
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def test_refresh_that_uses_the_whole_backend_limit_is_still_seen(self):
+        entry = self.bench([{'outcome': 'refreshed', 'at': 1310.0}]).scheduled('refreshed')
+        self.assertEqual(entry['at'], 1310.0)
+
+    def test_failed_refresh_is_reported_at_once(self):
+        bench = self.bench([{'outcome': 'failed', 'reason': 'backend_timeout', 'at': 1301.0}]
+                           + [{'outcome': 'held', 'reason': 'run_failed', 'at': 1302.0 + n} for n in range(9)])
+        with self.assertRaisesRegex(AssertionError, 'backend_timeout'):
+            bench.scheduled('refreshed')
+        self.assertLess(self.now, 1305)
+
+    def test_job_that_never_starts_still_fails(self):
+        with self.assertRaisesRegex(AssertionError, 'no scheduled refreshed'):
+            self.bench([]).scheduled('refreshed')
 
 
 if __name__ == '__main__':
