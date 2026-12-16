@@ -49,6 +49,10 @@ Review existing root instructions before using them as agent project guidance. P
 
 Record `<curated>` and `<wiki-index>` for every later step: new vaults use `01_Wiki` and `01_Wiki/index.md`; existing vaults use the reviewed curated folder and its existing map of contents. If the existing folder has no index, propose one inside that folder before creating it. Never create a competing `01_Wiki/` just to complete onboarding.
 
+### Check for sync conflict copies
+
+If OneDrive, iCloud Drive, Dropbox or a similar service syncs the vault folder, it can leave duplicate notes after two devices edit the same file. Their names usually gain a computer name, a number or words such as "conflicted copy". A duplicate inside `<curated>` is an ordinary Markdown file, so it would be indexed as approved knowledge. Before the first index, list likely duplicates by path and let the operator decide which version to keep. Delete and merge nothing without that decision.
+
 ### Choose business sources
 
 1. Ask which data the operator needs, its required history and scope, the available source pointers, and the maximum acceptable age for each source. Start with an empty selection for new setups. Record each allowed lag with a unit, `pending` when undecided, or `unused` only when the operator explicitly marks the source unused.
@@ -77,7 +81,7 @@ Cabinets point to original sources, including external codebases and business sy
 
 ## Step 5: first reviewed knowledge
 
-Select an existing approved note with a distinctive identifier and a paraphrased question for acceptance. If no approved knowledge exists, ask for one short fact. Present the proposed source text, origin label, raw path, curated note, archive destination and index link together. Use the [note template](assets/wiki/04_Prompts_&_Skills/wiki-note-template.md); flag inferences until confirmed. Show the exact proposed changes before seeking approval when approval is missing. Prior authorization covering those changes is sufficient.
+Select an existing approved note with a distinctive identifier and a paraphrased question for acceptance. If no approved knowledge exists, ask for one short fact. Present the proposed source text, origin label, raw path, curated note, archive destination and index link together. Use the [note template](assets/wiki/04_Prompts_&_Skills/wiki-note-template.md); flag inferences until confirmed. Have a reader that did not write the draft (a fresh agent session, a subagent or the operator) check each claim against the source text and list any claim the source does not support. With no second reader available, mark the proposal `unverified` so that approval starts with that check. Show the exact proposed changes before seeking approval when approval is missing. Prior authorization covering those changes is sufficient, except for a proposal marked `unverified`: that one waits until the operator has seen the mark.
 
 An approval can cover the named capture, promotion, archival move and index link together. Capture-only permission does not authorize promotion. Use the existing vault's capture/archive locations, or `00_Raw/` and `02_Archive/` for a new vault; record those locations before proposing changes. After approval: save the source in the selected Raw folder, write the reviewed knowledge under `<curated>/`, link it from `<wiki-index>` (removing any initial empty-state sentence), then move the exact source to a new path in the selected Archive folder. Verify source bytes before and after the move; resolve both paths inside the selected vault and never overwrite an archive entry. The curated note cites that archived source with a link relative to its final location. Existing source archives remain unchanged. A declined or pending capture stays in Raw, outside retrieval. Do not seed a real vault with fictional facts to make acceptance pass.
 
@@ -96,8 +100,8 @@ When upgrading an early onboarding that stored answers/configuration in the clon
 Run from `<repo>` with the selected configuration. On macOS, use `.venv/bin/python` in both commands and in the MCP client registration:
 
 ```powershell
-.venv/Scripts/python.exe ox_retrieval.py index --config "<runtime>/retrieval.config.json"
-.venv/Scripts/python.exe ox_retrieval.py status --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_retrieval.py index --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_retrieval.py status --config "<runtime>/retrieval.config.json"
 ```
 
 Require exit 0, `fresh: true` and complete coverage. Compare source hashes before/after to prove indexing did not edit notes. Initial model download requires network; inference is local. Content returned to an AI client follows that client's model/data settings. Commands without `--config` use bundled developer fixtures and do not verify the user's installation.
@@ -126,8 +130,8 @@ Explain before asking: the option registers one per-user operating-system job fo
 If accepted, run from `<repo>` (macOS: `.venv/bin/python`):
 
 ```powershell
-.venv/Scripts/python.exe ox_schedule.py enable --config "<runtime>/retrieval.config.json"
-.venv/Scripts/python.exe ox_schedule.py status --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py enable --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py status --config "<runtime>/retrieval.config.json"
 ```
 
 Confirm with `status`: `automatic_indexing: "active"`, `job.registered: true` and `index.fresh: true`. `last_success` appears only after the job itself has refreshed the index; directly after acceptance the index is already fresh, so the first check records `last_check.outcome: "up_to_date"`. To observe a refresh, wait until an approved edit the operator makes anyway has been saved and a check has run, then read `last_success`; do not edit live notes merely to trigger one. Record the command exit codes and the observed `status` fields in the log. Anything not observed stays pending.
@@ -136,8 +140,8 @@ Tell the operator three things:
 
 1. Review hold. `enable` records the current configuration as the approved indexing rules. If that file later changes (line-ending differences aside), `status` shows `review_hold` with the `changes`, and automatic indexing stops until the operator either restores the file and runs `resume`, or reviews the changes and runs `approve-rules`. Other holds (`pause`, a failed or interrupted refresh) are listed with their resolution in [Operations](../../OPERATIONS.md#automatic-indexing).
 2. No notification is sent. A hold or failure is visible only in `ox_schedule.py status`, so include it in the weekly review.
-3. Returning to manual. `ox_schedule.py uninstall --config "<runtime>/retrieval.config.json"` removes the job and its records in `<runtime>/retrieval.config.json.schedule/` only; the vault, configuration, index and client registration stay, and `ox_retrieval.py index` continues to work. `pause` and `resume` stop and restart checks without removing anything.
+3. Returning to manual. `.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py uninstall --config "<runtime>/retrieval.config.json"` removes the job and its records in `<runtime>/retrieval.config.json.schedule/` only; on macOS use `.venv/bin/python`. The vault, configuration, index and client registration stay, and `ox_retrieval.py index` continues to work. `pause` and `resume` stop and restart checks without removing anything.
 
 If declined, record `declined` and continue with manual indexing; the option can be taken later by rerunning this part of step 6.
 
-Daily: capture to Raw, review/promote/archive, update the Wiki index, then reindex, or let the next automatic check rebuild if the operator enabled automatic indexing. Weekly: review pending captures and status (including `ox_schedule.py status` when enabled), and verify an authorized private backup. No automatic capture writer, file watcher, cloud sync or paid service is installed by this guide, and no schedule exists unless the operator accepted the opt-in index refresh above.
+Daily: capture to Raw, review/promote/archive, update the Wiki index, then reindex, or let the next automatic check rebuild if the operator enabled automatic indexing. Weekly: review pending captures, likely sync conflict copies in `<curated>`, and status (including `ox_schedule.py status` when enabled), and verify an authorized private backup. No automatic capture writer, file watcher, cloud sync or paid service is installed by this guide, and no schedule exists unless the operator accepted the opt-in index refresh above.

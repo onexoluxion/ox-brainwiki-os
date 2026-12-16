@@ -22,7 +22,7 @@ Calibrate reviews the session just lived and adjusts the agent's **operating lay
 
 The first argument picks the mode. No argument means `auto`.
 
-- **auto** (default): find the lessons, print each proposed change to the user with its evidence, then apply. This is the "default-mode contract": nothing lands unprinted, but the run does not wait for a reply.
+- **auto** (default): find the lessons, print each proposed change to the user with its evidence, then apply. This is the "default-mode contract": nothing lands unprinted. Memory notes may land without waiting. A change to a standing instruction file (such as `CLAUDE.md` or `AGENTS.md`), a hook or a settings file waits for the user's yes: print it, stop, and apply only what they approve. Why: those files steer or gate every later session, and the ones outside git have no history to restore from. Skill and other workflow edits are printed first, then follow the existing authorization and the repository's own gates.
 - **full**: same as auto, but also re-verify every factual claim the session wrote into durable files, with fresh commands, not memory. Use after long or messy sessions. If the session contained a self-correction, default to full, not auto: auto re-uses the session's own claims and cannot catch a fact that changed under it.
 - **lite**: memory appends and corrections only. No new rules, no new skills, no capture. Use mid-session for one quick lesson.
 - **review**: list the findings and proposed changes. Apply nothing. Use when the user wants to choose.
@@ -33,7 +33,7 @@ A second argument narrows the pass to one episode ("the backup episode", "the lo
 Calibrate progress:
 - [ ] 1 Candidates collected, each with its evidence line
 - [ ] 2 Every candidate routed to a layer, or skipped with a reason
-- [ ] 3 Each change printed, then applied
+- [ ] 3 Each change printed, approved where step 3 requires it, then applied
 - [ ] 4 Report written
 - [ ] 5 Every write grepped back with a non-zero count
 ```
@@ -69,7 +69,7 @@ Done when every candidate names its layer and target file, or carries a skip rea
 - Print every change before writing it: file, the exact text, and the evidence line that justifies it.
 - Corrections keep the retraction visible. Write "RETRACTED" or "SELF-CORRECTION" next to the wrong claim with the date and the evidence, rather than deleting it. The retraction is the lesson.
 - Re-read any shared file immediately before writing it, and merge into the other session's text, never over it. Another session may be writing `CLAUDE.md`, memory, or the index right now.
-- Edit files directly. Memory and the global `CLAUDE.md` live outside any repo, so no commit is involved. If a change lands inside a git repo, the repo's own gates apply (attribution event, PR), and calibrate says so instead of committing.
+- Edit files directly, once the mode allows it (memory at once; standing instruction files, hooks and settings after the user's yes). Memory and the global `CLAUDE.md` live outside any repo, so no commit is involved. If a change lands inside a git repo, the repo's own gates apply (attribution event, PR), and calibrate says so instead of committing.
 - Never touch the knowledge folder, the operations records, or handoffs (in the OX BrainWiki example: `01_Wiki/`, `03_Operations/`). Those belong to other skills and to the capture pipeline.
 - Verify after writing: grep the passage back and report the occurrence count and byte size, the same way a handoff would. If the grep returns 0 hits, the write did not land: re-read the file first (another session may have written it in between), then return to Step 3 and re-apply. Done when every change has a non-zero count.
 
