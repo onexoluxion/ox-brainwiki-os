@@ -38,11 +38,11 @@ Session report progress:
 
 **2. Write the data file** in a temporary folder, as described in [references/data-format.md](references/data-format.md). Group items by workstream, with the owner's items in their own last group. The headline states the outcome and what still waits. Done when every key the format marks required is filled.
 
-**3. Build the page.** Run `python <skill folder>/scripts/build_report.py DATA.json OUT.html` (in Claude Code the folder is `${CLAUDE_SKILL_DIR}`). It needs Python 3.8+ and nothing else. If it prints an error, fix the data file and run it again.
+**3. Build the page.** Run `python <skill folder>/scripts/build_report.py DATA.json OUT.html` (in Claude Code the folder is `${CLAUDE_SKILL_DIR}`). It needs Python 3.8+ and nothing else. If it prints an error, fix the data file and run it again. A `WARNING` names a home-folder path in the data: remove it before the page is shared or committed.
 
 **4. Check the content and the page.**
 - Content: trace every figure, id and Done state in the data file to the tool result or file it came from; remove or mark Pending anything without one. When the report will be sent or shown to anyone besides the person who asked for it, hand this check to a fresh reviewer that did not write the report, with the data file and the sources list.
-- Page: serve the folder with `python -m http.server 8731 --bind 127.0.0.1` (browser tools do not open `file://` pages), open it at a laptop width and a phone width (about 390 px; use device emulation, since a window resize can stop near 500 px), click each filter chip, search one id and tick one box. Stop the server afterwards.
+- Page: serve the page's folder in the background with `python -u -m http.server 0 --bind 127.0.0.1 --directory <folder>` (browser tools do not open `file://` pages). Port `0` picks a free port, so parallel sessions do not collide; read the port from the `Serving HTTP on` line. Open it at a laptop width and a phone width (about 390 px; use device emulation, since a window resize can stop near 500 px), click each filter chip, search one id and tick one box. Stop the server afterwards.
 - Page, by script: `node <skill folder>/scripts/check_report.mjs OUT.html SHOTDIR` runs the overflow, filter, search and tick checks at both widths in its own headless Chrome (Node 22+; set `CHROME_PATH` if Chrome is elsewhere) (use it when a browser tool is busy or missing), then look at the two screenshots it saves: a script cannot judge a mislabelled chart.
 - Done when every figure has a source, no text overflows, the open-item count changes with the tick, and the chart (if any) labels both values. If a check fails, return to step 2.
 
