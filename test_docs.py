@@ -4,7 +4,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-DOCS = ('README.md', 'OPERATIONS.md', 'cabinet/README.md')
+DOCS = ('README.md', 'OPERATIONS.md', 'cabinet/README.md', 'skills/onboard/SKILL.md')
 # `<repo>/x.py`, `python.exe x.py` / `python x.py`, a backticked `x.py <command>` and a relative `../x.py`.
 PATTERNS = (
     re.compile(r'<repo>/([\w./-]+\.py)'),
@@ -26,7 +26,9 @@ class DocumentedPaths(unittest.TestCase):
     def test_documented_scripts_exist(self):
         checked = 0
         for doc in DOCS:
-            for script, path in sorted(referenced_scripts(doc)):
+            found = referenced_scripts(doc)
+            self.assertTrue(found, f'no script path found in {doc}')
+            for script, path in sorted(found):
                 with self.subTest(doc=doc, script=script):
                     self.assertTrue(path.is_file(), f'{doc} points at {script}, which does not exist')
                 checked += 1
