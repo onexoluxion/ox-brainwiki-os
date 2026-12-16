@@ -49,6 +49,10 @@ Review existing root instructions before using them as agent project guidance. P
 
 Record `<curated>` and `<wiki-index>` for every later step: new vaults use `01_Wiki` and `01_Wiki/index.md`; existing vaults use the reviewed curated folder and its existing map of contents. If the existing folder has no index, propose one inside that folder before creating it. Never create a competing `01_Wiki/` just to complete onboarding.
 
+### Check for sync conflict copies
+
+If OneDrive, iCloud Drive, Dropbox or a similar service syncs the vault folder, it can leave duplicate notes after two devices edit the same file. Their names usually gain a computer name, a number or words such as "conflicted copy". A duplicate inside `<curated>` is an ordinary Markdown file, so it would be indexed as approved knowledge. Before the first index, list likely duplicates by path and let the operator decide which version to keep. Delete and merge nothing without that decision.
+
 ### Choose business sources
 
 1. Ask which data the operator needs, its required history and scope, the available source pointers, and the maximum acceptable age for each source. Start with an empty selection for new setups. Record each allowed lag with a unit, `pending` when undecided, or `unused` only when the operator explicitly marks the source unused.
@@ -77,7 +81,7 @@ Cabinets point to original sources, including external codebases and business sy
 
 ## Step 5: first reviewed knowledge
 
-Select an existing approved note with a distinctive identifier and a paraphrased question for acceptance. If no approved knowledge exists, ask for one short fact. Present the proposed source text, origin label, raw path, curated note, archive destination and index link together. Use the [note template](assets/wiki/04_Prompts_&_Skills/wiki-note-template.md); flag inferences until confirmed. Show the exact proposed changes before seeking approval when approval is missing. Prior authorization covering those changes is sufficient.
+Select an existing approved note with a distinctive identifier and a paraphrased question for acceptance. If no approved knowledge exists, ask for one short fact. Present the proposed source text, origin label, raw path, curated note, archive destination and index link together. Use the [note template](assets/wiki/04_Prompts_&_Skills/wiki-note-template.md); flag inferences until confirmed. Have a reader that did not write the draft (a fresh agent session, a subagent or the operator) check each claim against the source text and list any claim the source does not support. With no second reader available, mark the proposal `unverified` so that approval starts with that check. Show the exact proposed changes before seeking approval when approval is missing. Prior authorization covering those changes is sufficient.
 
 An approval can cover the named capture, promotion, archival move and index link together. Capture-only permission does not authorize promotion. Use the existing vault's capture/archive locations, or `00_Raw/` and `02_Archive/` for a new vault; record those locations before proposing changes. After approval: save the source in the selected Raw folder, write the reviewed knowledge under `<curated>/`, link it from `<wiki-index>` (removing any initial empty-state sentence), then move the exact source to a new path in the selected Archive folder. Verify source bytes before and after the move; resolve both paths inside the selected vault and never overwrite an archive entry. The curated note cites that archived source with a link relative to its final location. Existing source archives remain unchanged. A declined or pending capture stays in Raw, outside retrieval. Do not seed a real vault with fictional facts to make acceptance pass.
 
@@ -140,4 +144,4 @@ Tell the operator three things:
 
 If declined, record `declined` and continue with manual indexing; the option can be taken later by rerunning this part of step 6.
 
-Daily: capture to Raw, review/promote/archive, update the Wiki index, then reindex, or let the next automatic check rebuild if the operator enabled automatic indexing. Weekly: review pending captures and status (including `ox_schedule.py status` when enabled), and verify an authorized private backup. No automatic capture writer, file watcher, cloud sync or paid service is installed by this guide, and no schedule exists unless the operator accepted the opt-in index refresh above.
+Daily: capture to Raw, review/promote/archive, update the Wiki index, then reindex, or let the next automatic check rebuild if the operator enabled automatic indexing. Weekly: review pending captures, likely sync conflict copies in `<curated>`, and status (including `ox_schedule.py status` when enabled), and verify an authorized private backup. No automatic capture writer, file watcher, cloud sync or paid service is installed by this guide, and no schedule exists unless the operator accepted the opt-in index refresh above.
