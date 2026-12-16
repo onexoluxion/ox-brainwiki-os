@@ -18,7 +18,10 @@ STATES = {"done", "pending", "owner"}
 STAGE_STATES = {"done", "now", "next"}
 SEE = "See references/data-format.md."
 # A home-folder path names the person using the computer: worth a warning before a page is shared.
-HOME_PATH = re.compile(r"\b[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s`\"']+|(?<![\w.:/-])/(?:Users|home)/[^/\s`\"']+", re.I)
+# Covers C:\Users\x, /Users/x, /home/x, /c/Users/x, /mnt/c/Users/x and file:/// forms; skips shared folders and <name>.
+HOME_PATH = re.compile(
+    r"(?:\b[A-Za-z]:[\\/]+|file:///|(?<![\w./-])/(?:(?:mnt/)?[A-Za-z]/)?)"
+    r"(?:Users|home)[\\/]+(?!(?:Public|Shared)\b|<)[^\\/\s`\"']+", re.I)
 
 
 def strings(value):
