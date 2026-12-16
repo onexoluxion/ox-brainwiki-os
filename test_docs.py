@@ -26,7 +26,9 @@ class DocumentedPaths(unittest.TestCase):
     def test_documented_scripts_exist(self):
         checked = 0
         for doc in DOCS:
-            for script, path in sorted(referenced_scripts(doc)):
+            found = referenced_scripts(doc)
+            self.assertTrue(found, f'no script path found in {doc}')
+            for script, path in sorted(found):
                 with self.subTest(doc=doc, script=script):
                     self.assertTrue(path.is_file(), f'{doc} points at {script}, which does not exist')
                 checked += 1
