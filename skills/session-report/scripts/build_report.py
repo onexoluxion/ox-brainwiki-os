@@ -17,6 +17,13 @@ TEMPLATE = HERE.parent / "assets" / "report-template.html"
 STATES = {"done", "pending", "owner"}
 STAGE_STATES = {"done", "now", "next"}
 SEE = "See references/data-format.md."
+# A home-folder path names the person using the computer: worth a warning before a page is shared.
+# Covers C:\Users\x, /Users/x, /home/x, /c/Users/x, /mnt/c/Users/x and file:/// forms; skips shared folders and <name>.
+HOME_PATH = re.compile(
+    r"(?:\b[A-Za-z]:[\\/]+|file:///|(?<![\w./-])/(?:(?:mnt/)?[A-Za-z]/)?)"
+    r"(?:Users|home)[\\/]+(?!(?:Public|Shared)\b|<)[^\\/\s`\"']+", re.I)
+
+
 def strings(value):
     if isinstance(value, str):
         yield value
@@ -31,6 +38,11 @@ def strings(value):
 def fail(msg):
     print(f"ERROR: {msg}", file=sys.stderr)
     sys.exit(1)
+
+
+def warn_home_paths(data):
+    for found in sorted({m.group(0) for s in strings(data) for m in HOME_PATH.finditer(s)}):
+        print(f"WARNING: home-folder path in the data: {found} (remove it before sharing or committing the page)", file=sys.stderr)
 
 
 def text(value, where, code=False):
@@ -161,6 +173,7 @@ def main():
         fail(f"{src} is not valid JSON: {e}")
     check(data)
     check_clock(data)
+    warn_home_paths(data)
     # "</" would end the <script> block early and "<!--" can change how it parses; JSON allows the escaped forms.
     try:
         blob = json.dumps(data, ensure_ascii=False, indent=1, allow_nan=False)

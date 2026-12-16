@@ -39,7 +39,7 @@ Announce the selected mode and scope first. The first argument picks the mode; n
 | Mode | Behavior | Example request |
 |---|---|---|
 | review | Present evidence and proposed text only; write nothing, including reports. | `Calibrate review the repeated date omission` |
-| auto | Show each exact proposed change and its evidence before applying it within existing authorization and repository gates. No reply is needed when authorization already covers it. | `Calibrate auto the verified operating error` |
+| auto | Show each exact proposed change and its evidence before applying it within existing authorization and repository gates. Memory notes need no reply when authorization already covers them. A change to a standing instruction file, hook or settings file waits for the user's yes. | `Calibrate auto the verified operating error` |
 | full | Auto plus fresh verification, with new commands, of every durable factual claim written during the session. A self-correction calls for full; it never expands write permission. | `Calibrate full after the self-correction` |
 | lite | Corrections and appends only, in an explicitly configured writable operating-memory destination; no new rules, skills or knowledge captures. If none is configured, report pending. | `Calibrate lite the configured operating memory` |
 
