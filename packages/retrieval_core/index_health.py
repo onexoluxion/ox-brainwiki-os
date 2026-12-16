@@ -38,6 +38,31 @@ def _rows(cursor, limit, deadline):
         del batch
 
 
+def indexed_digests(database, project_path):
+    """Recorded digests per indexed note; {} without an index, None when it cannot be read."""
+    database = Path(database)
+    if not database.is_file():
+        return {}
+    try:
+        with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True, timeout=1)) as db:
+            db.execute('PRAGMA query_only = ON')
+            db.execute('PRAGMA trusted_schema = OFF')
+            deadline = time.monotonic() + QUERY_SECONDS
+            db.set_progress_handler(lambda: int(time.monotonic() > deadline), PROGRESS_STEPS)
+            projects = db.execute('SELECT id, substr(path,1,2049) FROM project LIMIT 101').fetchall()
+            selected = {p[0] for p in projects if isinstance(p[1], str)
+                        and os.path.normcase(os.path.normpath(p[1]))
+                        == os.path.normcase(os.path.normpath(str(project_path)))}
+            # One state holds one project; any other shape is not an index this version wrote.
+            if len(projects) > 1 or len(selected) != len(projects):
+                return None
+            return {name: (digest, synced) for name, digest, synced in _rows(db.execute(
+                'SELECT substr(file_path,1,513), substr(checksum,1,65), substr(sync_checksum,1,65) '
+                'FROM entity LIMIT ?', (MAX_DOCUMENTS + 1,)), MAX_DOCUMENTS, deadline)}
+    except (_IndexLimit, sqlite3.Error, OSError, ValueError):
+        return None
+
+
 def inspect_index(database, project_path, hashes):
     """Return counts/enums only; never initialize, repair or expose indexed text."""
     report = {

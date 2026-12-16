@@ -74,9 +74,33 @@ def read_receipt(path):
         return None, 'receipt_invalid'
 
 
+def read_pending(path):
+    """Notes an unfinished run was changing; None when the record cannot be trusted."""
+    with Path(path).open('rb') as stream:
+        raw = stream.read(MAX_RECEIPT_BYTES + 1)
+    try:
+        data = json.loads(raw, object_pairs_hook=unique_object)
+    except (ValueError, RecursionError):
+        return None
+    if (len(raw) > MAX_RECEIPT_BYTES or not isinstance(data, dict) or set(data) != {'schema', 'notes'}
+            or type(data['schema']) is not int or data['schema'] != SCHEMA
+            or not isinstance(data['notes'], list)
+            or any(not isinstance(name, str) for name in data['notes'])):
+        return None
+    return set(data['notes'])
+
+
+def write_pending(path, names):
+    _publish(path, {'schema': SCHEMA, 'notes': sorted(names)})
+
+
 def write_receipt(path, data):
     if not valid_receipt(data):
         raise ValueError('invalid receipt')
+    _publish(path, data)
+
+
+def _publish(path, data):
     raw = json.dumps(data, allow_nan=False).encode('utf-8')
     if len(raw) > MAX_RECEIPT_BYTES:
         raise ValueError('receipt too large')
