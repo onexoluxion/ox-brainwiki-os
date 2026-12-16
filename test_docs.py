@@ -4,7 +4,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-DOCS = ('README.md', 'OPERATIONS.md', 'cabinet/README.md')
+DOCS = ('README.md', 'OPERATIONS.md', 'cabinet/README.md', 'skills/onboard/SKILL.md')
 # `<repo>/x.py`, `python.exe x.py` / `python x.py`, a backticked `x.py <command>` and a relative `../x.py`.
 PATTERNS = (
     re.compile(r'<repo>/([\w./-]+\.py)'),

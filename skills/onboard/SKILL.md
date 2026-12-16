@@ -96,8 +96,8 @@ When upgrading an early onboarding that stored answers/configuration in the clon
 Run from `<repo>` with the selected configuration. On macOS, use `.venv/bin/python` in both commands and in the MCP client registration:
 
 ```powershell
-.venv/Scripts/python.exe ox_retrieval.py index --config "<runtime>/retrieval.config.json"
-.venv/Scripts/python.exe ox_retrieval.py status --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_retrieval.py index --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_retrieval.py status --config "<runtime>/retrieval.config.json"
 ```
 
 Require exit 0, `fresh: true` and complete coverage. Compare source hashes before/after to prove indexing did not edit notes. Initial model download requires network; inference is local. Content returned to an AI client follows that client's model/data settings. Commands without `--config` use bundled developer fixtures and do not verify the user's installation.
@@ -126,8 +126,8 @@ Explain before asking: the option registers one per-user operating-system job fo
 If accepted, run from `<repo>` (macOS: `.venv/bin/python`):
 
 ```powershell
-.venv/Scripts/python.exe ox_schedule.py enable --config "<runtime>/retrieval.config.json"
-.venv/Scripts/python.exe ox_schedule.py status --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py enable --config "<runtime>/retrieval.config.json"
+.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py status --config "<runtime>/retrieval.config.json"
 ```
 
 Confirm with `status`: `automatic_indexing: "active"`, `job.registered: true` and `index.fresh: true`. `last_success` appears only after the job itself has refreshed the index; directly after acceptance the index is already fresh, so the first check records `last_check.outcome: "up_to_date"`. To observe a refresh, wait until an approved edit the operator makes anyway has been saved and a check has run, then read `last_success`; do not edit live notes merely to trigger one. Record the command exit codes and the observed `status` fields in the log. Anything not observed stays pending.
@@ -136,7 +136,7 @@ Tell the operator three things:
 
 1. Review hold. `enable` records the current configuration as the approved indexing rules. If that file later changes (line-ending differences aside), `status` shows `review_hold` with the `changes`, and automatic indexing stops until the operator either restores the file and runs `resume`, or reviews the changes and runs `approve-rules`. Other holds (`pause`, a failed or interrupted refresh) are listed with their resolution in [Operations](../../OPERATIONS.md#automatic-indexing).
 2. No notification is sent. A hold or failure is visible only in `ox_schedule.py status`, so include it in the weekly review.
-3. Returning to manual. `ox_schedule.py uninstall --config "<runtime>/retrieval.config.json"` removes the job and its records in `<runtime>/retrieval.config.json.schedule/` only; the vault, configuration, index and client registration stay, and `ox_retrieval.py index` continues to work. `pause` and `resume` stop and restart checks without removing anything.
+3. Returning to manual. `.venv/Scripts/python.exe apps/brainwiki/ox_schedule.py uninstall --config "<runtime>/retrieval.config.json"` removes the job and its records in `<runtime>/retrieval.config.json.schedule/` only; the vault, configuration, index and client registration stay, and `ox_retrieval.py index` continues to work. `pause` and `resume` stop and restart checks without removing anything.
 
 If declined, record `declined` and continue with manual indexing; the option can be taken later by rerunning this part of step 6.
 
