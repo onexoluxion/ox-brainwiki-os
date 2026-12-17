@@ -15,6 +15,7 @@ def run():
     assert 'WO-2048' in r.backend('tool','search','--mode','text','--json','--local','--project','main','--','WO-2048')
     assert 'SECRET-EXCLUDED-999' not in r.backend('tool','search','--mode','text','--json','--local','--project','main','--','SECRET-EXCLUDED-999')
     assert r.inventory()==before
+    (BASE/'.state').mkdir(exist_ok=True)  # a fresh clone has no scratch folder yet
     with tempfile.TemporaryDirectory(dir=BASE/'.state') as tmp:
         root=Path(tmp)/'source'; shutil.copytree(BASE/'fixtures',root,symlinks=True)
         # Separate source copy; reuse isolated model cache through candidate state.
