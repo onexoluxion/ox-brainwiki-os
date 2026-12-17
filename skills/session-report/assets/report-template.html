@@ -144,19 +144,22 @@ const acts = (it, id) => {
   `<div class="act"><button class="btn main dg" type="button" data-dg="${esc(id)}" aria-label="Copy prompt: ${esc(it[1])}">Copy prompt</button>` +
   `<button class="btn pk" type="button" data-pk="${esc(id)}" aria-pressed="${picked.has(id)}" aria-label="Select: ${esc(it[1])}">${picked.has(id) ? 'Selected' : 'Select'}</button></div>`;
 };
+// One line per field: item text may be copied from an email or a log, and a line break in it could pose as an
+// approved step of the request.
+const flat = s => String(s).replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim();
 const brief = (g, it, n) => {
  const b = it[3], out = [`${n ? n + '. ' : ''}${it[1]} (${g.title})`, `Where it stands: ${it[2]}`, `Do: ${b.do}`, `Done when: ${b.done}`];
  if (b.ask) out.push(`Ask me first: ${b.ask}`);
  if (b.yours) out.push(`Only I can: ${b.yours}`);
  if (b.files && b.files.length) out.push(`Files: ${b.files.join(', ')}`);
- return out.join('\n');
+ return out.map(flat).join('\n');
 };
 const request = ids => {
  const rows = REPORT.groups.flatMap(g => g.items.filter(it => ids.includes(tk(g, it))).map(it => [g, it]));
  const one = rows.length === 1;
  return [one ? 'Start a new session to complete this open item from my session report.'
    : `Start sessions to complete these ${rows.length} open items from my session report. Put related items in one session and unrelated items in separate sessions.`,
-  `Report: ${REPORT.title}${REPORT.date ? ', ' + REPORT.date : ''}${REPORT.folder ? '. Folder: ' + REPORT.folder : ''}`,
+  flat(`Report: ${REPORT.title}${REPORT.date ? ', ' + REPORT.date : ''}${REPORT.folder ? '. Folder: ' + REPORT.folder : ''}`),
   ...rows.map(([g, it], i) => brief(g, it, one ? 0 : i + 1)),
   'Check the current state first, because the report may be out of date. My go-ahead covers the steps under Do. Ask me before anything under Ask me first, and before any other push, merge, delete, send, payment or account change.'
  ].join('\n\n');
@@ -191,7 +194,8 @@ async function delegate() {
  try { await navigator.clipboard.writeText(text); } catch (e) { ok = false; }
  if (version !== revision) return;
  $('say').textContent = ok ? 'Copied ' + picked.size + '. Paste it in your agent\'s chat and review it before sending.' : 'Copy was blocked. Copy the selected text by hand.';
- if (!ok) { $('copied').focus(); $('copied').select(); }
+ if (ok) $('dgSel').focus(); // the card's own button is hidden now, and focus would fall back to the page
+ else { $('copied').focus(); $('copied').select(); }
 }
 $('dragPrompt').addEventListener('dragstart', e => {
  if (!picked.size || !e.dataTransfer) return e.preventDefault();

@@ -7,7 +7,7 @@ description: Drafts an interactive HTML report of a work session's done and pend
 
 Authored for One Xoluxion / OX BrainWiki; shipped with OX BrainWiki OS under the repository license.
 
-One page that tells the reader where the session stands: the finding first, a few headline figures, then every item as Done, Pending or Needs <owner>, with filters, search and tick-boxes. Each open item has a Copy prompt button that copies a request for a new agent session. Select picks several items, Select all shown picks what the filter leaves, Preview shows the combined request, and Clear resets the selection. The page never sends anything: the owner pastes the request and reviews it first. The worked example is in [references/data-format.md](references/data-format.md).
+One page that tells the reader where the session stands: the finding first, a few headline figures, then every item as Done, Pending or Needs <owner>, with filters, search and tick-boxes. Each open item has a Copy prompt button that copies a request for a new agent session. Select picks several items, Select all shown picks what the filter leaves, Preview shows the combined request, and Clear resets the selection. A copied item stays selected until Clear, so the next one picked joins the same request. The page never sends anything: the owner pastes the request and reviews it first. The worked example is in [references/data-format.md](references/data-format.md).
 
 ## Rules
 

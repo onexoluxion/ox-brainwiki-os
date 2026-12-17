@@ -58,9 +58,11 @@ If OneDrive, iCloud Drive, Dropbox or a similar service syncs the vault folder, 
 Agents and browser tools can leave folders inside the vault that should never be backed up or shared:
 
 - A browser profile holds sign-in cookies. Anyone with a copy may be able to use those sessions.
-- A repository cloned inside the vault is recorded by Git as a link, not as files, so a Git backup of the vault does not contain it.
+- A repository cloned inside the vault is recorded by Git as a link, not as files, so a Git backup of the vault does not contain it. A nested repository without any commit can make the whole backup fail.
 
-Tell the operator to keep agent workspaces and clones outside the vault. If the vault is backed up with Git, propose adding the lines below to the vault's `.gitignore` before the first commit, adjusted to the folder names their tools use. A file that was already committed stays in the history: list it by path and let the operator decide. For other backup or sync services, use that service's own exclusion setting.
+Tell the operator to keep agent workspaces and clones outside the vault. If the vault is backed up with Git, propose adding the lines below to the vault's `.gitignore` before the first commit, adjusted to the folder names their tools use. These lines do not affect files Git already tracks: they stay in the history and every backup keeps saving their changes. List such files by path and propose `git rm -r --cached <folder>`, which stops tracking and leaves them on disk. If a browser profile was ever committed or synced, advise signing out of its sessions. Let the operator decide.
+
+`.gitignore` does not affect sync services, and some of them cannot leave out a single subfolder. For a synced vault, propose that the operator move these folders outside it.
 
 ```text
 chrome-profile/
