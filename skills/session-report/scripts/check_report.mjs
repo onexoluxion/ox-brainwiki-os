@@ -1,6 +1,7 @@
 // Headless check of a built session report: node check_report.mjs <report.html> [screenshot-dir]
 // Serves the one file on 127.0.0.1 and opens it in headless Chrome at 1366 and 390 px and checks: no horizontal overflow,
-// each filter chip changes the list, search narrows it, ticking a box moves the open count, no console errors.
+// each filter chip changes the list, search narrows it, ticking a box moves the open count, the Delegate buttons copy
+// a full request (and still show it when copying is blocked), no console errors.
 // Needs Node 22+ and Chrome. Exits 0 on pass, 1 on fail. Starts its own Chrome profile, so it never collides
 // with a browser another session holds.
 import { spawn } from 'node:child_process';
@@ -39,7 +40,7 @@ let id = 0; const pend = new Map(), errs = [];
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m.result || m.error); pend.delete(m.id); }
   if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.text); if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errs.push('console.error'); };
 const send = (method, params = {}) => new Promise(r => { pend.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
-const ev = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true })).result?.value;
+const ev = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.value;
 await send('Runtime.enable'); await send('Page.enable');
 if (shots) mkdirSync(shots, { recursive: true });
 let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
@@ -55,6 +56,22 @@ for (const w of [1366, 390]) {
     if(word){s.value=word;s.dispatchEvent(new Event('input',{bubbles:true}));out.found=boxes().length;s.value='';s.dispatchEvent(new Event('input',{bubbles:true}))}
     const box=boxes().find(x=>!x.disabled);if(box){box.click();out.open1=q('#openN').textContent;box.click();out.open2=q('#openN').textContent}
     return out})()`);
+  const g = await ev(`(async()=>{const all=s=>[...document.querySelectorAll(s)],q=s=>document.querySelector(s),wait=()=>new Promise(r=>setTimeout(r,60));
+    const open=all('#list .it').filter(x=>!x.querySelector('.t-done')),bare=open.filter(x=>!x.querySelector('.dg')&&!x.querySelector('.why')).length;
+    const doneWith=all('#list .it').filter(x=>x.querySelector('.t-done')&&x.querySelector('.dg')).length,out={open:open.length,bare,doneWith,n:all('.dg').length};
+    if(!out.n)return out;
+    let got='';const set=f=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:f}});
+    set(async t=>{got=t});const t0=all('.dg')[0].getAttribute('aria-label').slice(10);all('.dg')[0].click();await wait();
+    out.one=got.includes(t0)&&got.includes('Do: ')&&got.includes('Done when: ')&&!got.includes('undefined')&&q('#copied').value===got&&!q('#sheet').hidden;
+    out.over=document.documentElement.scrollWidth>innerWidth||all('#sheet *').some(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+1);
+    set(async()=>{throw new Error('blocked')});all('.dg')[0].click();await wait();out.blocked=q('#copied').value.includes(t0)&&q('#say').textContent.includes('blocked');
+    q('#dgEnd').click();out.closed=q('#sheet').hidden;
+    const p=all('.pk').slice(0,2);out.want=p.length;p.forEach(b=>b.click());set(async t=>{got=t});q('#dgSel').click();await wait();
+    out.many=p.every(b=>got.includes(b.getAttribute('aria-label').slice(8)));q('#dgEnd').click();out.clear=!all('.pk[aria-pressed=true]').length;return out})()`);
+  ok(g.bare === 0 && g.doneWith === 0, `${w}px: all ${g.open} open items have a Delegate button or a reason, and no done item has one`);
+  if (g.n) { ok(g.one && !g.over, `${w}px: Delegate copies a full request and shows it without overflow`);
+    ok(g.blocked && g.closed, `${w}px: when copying is blocked the text stays on screen, and Close hides it`);
+    ok(g.many && g.clear, `${w}px: Delegate selected copies ${g.want} selected item(s), and Close clears them`); }
   if (shots) { const s = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); writeFileSync(join(shots, `report-${w}.png`), Buffer.from(s.data, 'base64')); }
   ok(r.scrollW <= r.innerW && r.over === 0, `${w}px: no horizontal overflow (${r.scrollW} <= ${r.innerW}, ${r.over} elements past the edge)`);
   ok(r.all > 0 && new Set(r.chips.map(x => x.split('=').pop())).size > 1, `${w}px: ${r.all} items; the filter chips change the list (${r.chips.join(', ')})`);

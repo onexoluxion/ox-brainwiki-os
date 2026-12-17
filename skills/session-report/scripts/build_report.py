@@ -61,7 +61,9 @@ CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?\s*(UTC|EST|EDT)\b
 
 
 def check_clock(d):
-    """A read time later than now was guessed, not read. Needs the optional 'date' key (YYYY-MM-DD)."""
+    """A read time later than now was guessed, not read. Needs the optional 'date' key (YYYY-MM-DD).
+
+    Open items, their delegate briefs and stages still to come may name planned times, so they are not checked."""
     day = d.get("date")
     if day is None:
         return
@@ -73,7 +75,9 @@ def check_clock(d):
     now = datetime.datetime.fromisoformat(now_env) if now_env else datetime.datetime.now(datetime.timezone.utc)
     if now.tzinfo is None:
         fail("REPORT_NOW needs a UTC offset, for example 2026-12-14T05:00+00:00.")
-    for s in strings(d):
+    record = dict(d, groups=[[g["title"], [it for it in g["items"] if it[0] == "done"]] for g in d["groups"]],
+                  stages=[s for s in d.get("stages") or [] if s.get("state", "done") == "done"])
+    for s in strings(record):
         for m in CLOCK.finditer(s):
             h, mi, ampm, zone, mon, dom = m.groups()
             h, mi = int(h), int(mi)
@@ -95,6 +99,28 @@ def check_clock(d):
                      f"For a time on another day, write the day after it, for example '06:53 EST Dec 14'. {SEE}")
 
 
+def check_brief(brief, where):
+    """What the Delegate button copies: a step the agent can do and how to tell it is done, or why there is none."""
+    if not isinstance(brief, dict):
+        fail(f"{where}: an open item needs a fourth value, the delegate brief. {SEE}")
+    unknown = set(brief) - {"do", "done", "ask", "yours", "files", "none"}
+    if unknown:
+        fail(f"{where} brief: unknown key {sorted(unknown)}. {SEE}")
+    if "none" in brief:
+        if len(brief) > 1:
+            fail(f"{where} brief: 'none' stands alone; drop the other keys or drop 'none'. {SEE}")
+        text(brief["none"], f"{where} brief none", code=True)
+        return
+    for key in ("do", "done"):
+        text(brief.get(key), f"{where} brief {key}", code=True)
+    for key in ("ask", "yours"):
+        if key in brief:
+            text(brief[key], f"{where} brief {key}", code=True)
+    if "files" in brief:
+        for f in items_of(brief["files"], f"{where} brief files"):
+            text(f, f"{where} brief files")
+
+
 def items_of(value, where):
     if not isinstance(value, list) or not value:
         fail(f"{where} must be a non-empty list. {SEE}")
@@ -110,6 +136,8 @@ def check(d):
         text(d[key], key, code=(key == "lede"))
     if d["brand"] not in ("ox", "neutral"):
         fail(f"brand must be 'ox' or 'neutral', got '{d['brand']}'.")
+    if "folder" in d:
+        text(d["folder"], "folder")
     for i, f in enumerate(items_of(d.get("figures"), "figures")):
         if not isinstance(f, dict) or "value" not in f:
             fail(f"figures[{i}] needs 'value' and 'label'. {SEE}")
@@ -129,12 +157,16 @@ def check(d):
         text(g.get("title"), f"group '{gid}' title")
         titles = set()
         for i, it in enumerate(items_of(g.get("items"), f"group '{gid}' items")):
-            if not (isinstance(it, list) and len(it) == 3):
-                fail(f"group '{gid}' item {i}: expected [state, title, detail].")
+            if not (isinstance(it, list) and len(it) in (3, 4)):
+                fail(f"group '{gid}' item {i}: expected [state, title, detail], plus a brief when it is open.")
             if it[0] not in STATES:
                 fail(f"group '{gid}' item {i}: state '{it[0]}' is not one of {sorted(STATES)}.")
             text(it[1], f"group '{gid}' item {i} title")
             text(it[2], f"group '{gid}' item {i} detail", code=True)
+            if it[0] != "done":
+                check_brief(it[3] if len(it) == 4 else None, f"group '{gid}' item {i} ('{it[1]}')")
+            elif len(it) == 4:
+                fail(f"group '{gid}' item {i}: a done item takes no delegate brief.")
             # A tick is saved under the group id and item title, so it follows the item when a report is updated.
             if it[1] in titles:
                 fail(f"group '{gid}' has two items titled '{it[1]}'; titles key the saved ticks.")
