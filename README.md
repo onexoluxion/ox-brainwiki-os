@@ -34,6 +34,8 @@ On Windows, the model cache lives under the state directory. Paths longer than 2
 
 Then follow [Onboard](#onboard) to create or adopt the vault before indexing.
 
+Upgrading from v0.3.0: run `git pull` and the same `uv sync` command, then update your agent's registration to the new path in [Agent connection](#agent-connection). Your vault, configuration and index carry over. [Release notes](docs/releases/v0.4.0.md).
+
 ### Mac quick start
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [Obsidian](https://obsidian.md/download), then open Terminal:

@@ -1,6 +1,18 @@
 # Release checklist
 
-## Automatic indexing candidate — 2026-11-21 (runtime v0.4.0, not released)
+## Release v0.4.0 — 2026-12-17
+
+Candidate: `main` at `0aa55ee63d0abf31e6ed607fa1b95753fc7afef3`, plus this release commit, which changes only documentation and one line in `acceptance.py`. Notes: [docs/releases/v0.4.0.md](docs/releases/v0.4.0.md).
+
+- [x] Windows, fresh clone of the candidate: `uv lock --offline --check` exit 0; `python -m unittest discover` exit 0, 124 run, 13 skipped (11 need macOS or POSIX, 2 need symlink privilege).
+- [x] Windows: `runtime_acceptance.py` exit 0; `acceptance.py` exit 0 after creating its scratch folder, which a fresh clone lacked (fixed here).
+- [x] Windows: `schedule_acceptance.py` exit 0, all nine checks passed through a real Scheduled Task in 343 seconds; the test job was removed afterwards.
+- [x] Upgrade from v0.3.0 with invented notes: the existing index stayed fresh and complete, exact and meaning-based search found the expected notes, the unapproved draft stayed out, a reindex succeeded, no note changed, and automatic indexing stayed off. A registration that points at the old root `ox_retrieval.py` fails, so the notes say to update it.
+- [x] Hosted runs on the candidate: Windows and macOS runtime, author identity and secrets scan passed.
+- [x] Private-data check of the history since v0.3.0 and a secrets scan: clean.
+- [ ] Owner: approve the notes, then publish the tag and release. The open items below stay listed in the notes as known limits.
+
+## Automatic indexing candidate — 2026-11-21 (runtime v0.4.0)
 
 [Results and limits](ONBOARDING_VALIDATION.md#automatic-indexing-acceptance--2026-11-21). Repeat against the exact release commit before tagging.
 
