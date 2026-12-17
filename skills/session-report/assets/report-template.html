@@ -49,7 +49,7 @@ h3{font-size:18px;line-height:1.25}
 .sec{margin-bottom:34px}
 .sec h2 small{font:500 15px var(--ft);color:var(--soft);margin-left:8px;letter-spacing:0}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
-.it{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start}
+.it{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;align-content:start}
 .it input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--ok)}
 .tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:10px;margin-right:6px;white-space:nowrap}
 .t-done{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
@@ -58,6 +58,20 @@ h3{font-size:18px;line-height:1.25}
 .it p{margin:4px 0 0;color:var(--soft);font-size:15px;grid-column:2}
 .it code{font-size:13px;overflow-wrap:anywhere;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:0 4px;border-radius:4px}
 .it.ticked h3{text-decoration:line-through;color:var(--soft)}
+.act{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{font:500 15px var(--ft);min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}
+.btn:focus-visible,#copied:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.it .why{font-size:14px}
+.it.ticked .act{display:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:2px solid var(--ink);padding:12px max(5vw,16px) calc(12px + env(safe-area-inset-bottom,0px))}
+#sheet[hidden]{display:none}
+#sheet .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#say{font-weight:700;flex:1 1 220px;margin:0}
+#copied{display:block;width:100%;height:min(30vh,240px);margin-top:10px;padding:10px;font:14px/1.45 var(--ft);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;resize:vertical}
+#copied[hidden]{display:none}
+body.sheet{padding-bottom:140px}
 .empty{color:var(--soft);padding:12px 0}
 .ref{border-top:1px solid var(--line);color:var(--soft);font-size:14px}
 .ref ul{padding-left:18px;margin:8px 0 0}
@@ -80,6 +94,12 @@ h3{font-size:18px;line-height:1.25}
 </div></nav>
 <main class="band"><div class="wrap" id="list"></div><p class="wrap empty" id="none" hidden>Nothing matches this filter.</p></main>
 <footer class="band ref"><div class="wrap"><b>Sources and files</b><ul id="srcs"></ul></div></footer>
+<section id="sheet" aria-label="Delegate items" hidden><div class="wrap">
+ <div class="row"><p id="say" role="status"></p>
+  <button class="btn main" id="dgSel" type="button">Delegate selected</button>
+  <button class="btn" id="dgEnd" type="button">Close</button></div>
+ <textarea id="copied" aria-label="Text to paste in the chat" readonly hidden></textarea>
+</div></section>
 <script>
 {
 const REPORT = __REPORT_JSON__;
@@ -107,6 +127,48 @@ const KEY = 'section-report-' + REPORT.id;
 let ticks = {};
 try { ticks = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { ticks = {}; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ticks)); } catch (e) {} };
+// Open items carry a brief (it[3]). A button copies it as a request the owner pastes into their agent's chat:
+// a page cannot start a session, and the pasted message is the owner's go-ahead.
+const picked = new Set();
+const acts = (it, id) => {
+ const b = it[3]; if (it[0] === 'done' || !b) return '';
+ if (b.none) return `<p class="why"><b>Nothing to delegate.</b> ${fmt(b.none)}</p>`;
+ return (b.yours ? `<p class="why"><b>Only ${esc(REPORT.owner)} can:</b> ${fmt(b.yours)}</p>` : '') +
+  `<div class="act"><button class="btn main dg" type="button" data-dg="${esc(id)}" aria-label="Delegate: ${esc(it[1])}">Delegate</button>` +
+  `<button class="btn pk" type="button" data-pk="${esc(id)}" aria-pressed="${picked.has(id)}" aria-label="Select: ${esc(it[1])}">${picked.has(id) ? 'Selected' : 'Select'}</button></div>`;
+};
+const brief = (g, it, n) => {
+ const b = it[3], out = [`${n ? n + '. ' : ''}${it[1]} (${g.title})`, `Where it stands: ${it[2]}`, `Do: ${b.do}`, `Done when: ${b.done}`];
+ if (b.ask) out.push(`Ask me first: ${b.ask}`);
+ if (b.yours) out.push(`Only I can: ${b.yours}`);
+ if (b.files && b.files.length) out.push(`Files: ${b.files.join(', ')}`);
+ return out.join('\n');
+};
+const request = ids => {
+ const rows = REPORT.groups.flatMap(g => g.items.filter(it => ids.includes(tk(g, it))).map(it => [g, it]));
+ const one = rows.length === 1;
+ return [one ? 'Start a new session to complete this open item from my session report.'
+   : `Start sessions to complete these ${rows.length} open items from my session report. Put related items in one session and unrelated items in separate sessions.`,
+  `Report: ${REPORT.title}${REPORT.date ? ', ' + REPORT.date : ''}${REPORT.folder ? '. Folder: ' + REPORT.folder : ''}`,
+  ...rows.map(([g, it], i) => brief(g, it, one ? 0 : i + 1)),
+  'Check the current state first, because the report may be out of date. My go-ahead covers the steps under Do. Ask me before anything under Ask me first, and before any other push, merge, delete, send, payment or account change.'
+ ].join('\n\n');
+};
+const sheet = (msg, text) => {
+ $('sheet').hidden = false; document.body.classList.add('sheet');
+ $('say').textContent = msg; $('dgSel').hidden = !picked.size || !!text;
+ $('copied').hidden = !text; $('copied').value = text || '';
+};
+const shut = () => { $('sheet').hidden = true; document.body.classList.remove('sheet'); };
+const pickBar = () => picked.size ? sheet(`${picked.size} selected`) : shut();
+async function delegate(ids) {
+ const text = request(ids); let ok = true;
+ try { await navigator.clipboard.writeText(text); } catch (e) { ok = false; }
+ sheet(ok ? 'Copied. Paste it in your agent\'s chat to start the session.' : 'Copy was blocked. Copy the text below, then paste it in your agent\'s chat.', text);
+ if (!ok) { $('copied').focus(); $('copied').select(); }
+}
+$('dgSel').addEventListener('click', () => delegate([...picked]));
+$('dgEnd').addEventListener('click', () => { picked.clear(); shut(); render(); });
 let filt = 'all';
 const list = $('list'), q = $('q');
 function render() {
@@ -123,18 +185,30 @@ function render() {
   return `<section class="sec"><h2>${esc(g.title)}<small>${rows.length} item${rows.length > 1 ? 's' : ''}</small></h2><div class="items">` +
    rows.map(({ it, id, dom }) => {
     const done = it[0] === 'done', t = done || !!ticks[id];
-    return `<article class="it${!done && ticks[id] ? ' ticked' : ''}"><input type="checkbox" id="c-${dom}" data-id="${esc(id)}" ${t ? 'checked' : ''} ${done ? 'disabled' : ''} aria-label="Mark handled: ${esc(it[1])}"><h3><label for="c-${dom}"><span class="tag t-${it[0]}">${esc(LBL[it[0]])}</span>${esc(it[1])}</label></h3><p>${fmt(it[2])}</p></article>`;
+    return `<article class="it${!done && ticks[id] ? ' ticked' : ''}"><input type="checkbox" id="c-${dom}" data-id="${esc(id)}" ${t ? 'checked' : ''} ${done ? 'disabled' : ''} aria-label="Mark handled: ${esc(it[1])}"><h3><label for="c-${dom}"><span class="tag t-${it[0]}">${esc(LBL[it[0]])}</span>${esc(it[1])}</label></h3><p>${fmt(it[2])}</p>${acts(it, id)}</article>`;
    }).join('') + '</div></section>';
  }).join('');
  $('none').hidden = shown > 0;
  $('count').textContent = `${shown} shown`;
  $('openN').textContent = open;
 }
+list.addEventListener('click', e => {
+ const d = e.target.closest('[data-dg]'), p = e.target.closest('[data-pk]');
+ if (d) delegate([d.dataset.dg]);
+ if (p) {
+  const id = p.dataset.pk, on = !picked.has(id);
+  if (on) picked.add(id); else picked.delete(id);
+  p.setAttribute('aria-pressed', on); p.textContent = on ? 'Selected' : 'Select'; pickBar();
+ }
+});
 // Update the ticked card in place: re-rendering the list would drop keyboard focus.
 list.addEventListener('change', e => {
  const id = e.target.dataset.id; if (!id) return;
  if (e.target.checked) ticks[id] = 1; else delete ticks[id];
  save();
+ if (e.target.checked && picked.delete(id)) {
+  const p = e.target.closest('.it').querySelector('.pk'); p.setAttribute('aria-pressed', false); p.textContent = 'Select'; pickBar();
+ }
  e.target.closest('.it').classList.toggle('ticked', e.target.checked);
  $('openN').textContent = REPORT.groups.reduce((n, g) => n + g.items.filter(it => it[0] !== 'done' && !ticks[tk(g, it)]).length, 0);
 });

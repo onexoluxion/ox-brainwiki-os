@@ -20,6 +20,12 @@ Should trigger: yes
 First file the agent should open: references/data-format.md
 Done looks like: brand ox, owner named from the session, no chart when no key number moved
 
+### Delegated item pasted back
+Prompt: (the text copied by a report's Delegate button)
+Should trigger: yes
+First file the agent should open: SKILL.md, "When a delegated item is pasted back"
+Done looks like: the item's live state re-read, one session started per unrelated item with the brief carried over, and nothing under "Ask me first" done without its own yes
+
 ### Should not trigger
 Prompt: write the PR description for this branch
 Should trigger: no
