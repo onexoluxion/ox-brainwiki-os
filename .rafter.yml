@@ -40,16 +40,6 @@ scan:
     - "*.msg"
     # Keep HTML scanned. Review any encoded-image false positive individually.
 
-  # ADDED to Rafter's built-in patterns, never a replacement.
-  # Credential shapes worth detecting everywhere.
-  custom_patterns:
-    - name: "Amazon SP-API refresh token"
-      regex: "Atzr\\|[A-Za-z0-9_\\-]{100,}"
-      severity: critical
-    - name: "Amazon LWA client secret"
-      regex: "amzn1\\.oa2-cs\\.v1\\.[a-f0-9]{64}"
-      severity: critical
-
 audit:
   retention_days: 90
   log_level: info

@@ -53,6 +53,23 @@ Record `<curated>` and `<wiki-index>` for every later step: new vaults use `01_W
 
 If OneDrive, iCloud Drive, Dropbox or a similar service syncs the vault folder, it can leave duplicate notes after two devices edit the same file. Their names usually gain a computer name, a number or words such as "conflicted copy". A duplicate inside `<curated>` is an ordinary Markdown file, so it would be indexed as approved knowledge. Before the first index, list likely duplicates by path and let the operator decide which version to keep. Delete and merge nothing without that decision.
 
+### Keep working folders out of backups
+
+Agents and browser tools can leave folders inside the vault that should never be backed up or shared:
+
+- A browser profile holds sign-in cookies. Anyone with a copy may be able to use those sessions.
+- A repository cloned inside the vault is recorded by Git as a link, not as files, so a Git backup of the vault does not contain it. A nested repository without any commit can make the whole backup fail.
+
+Tell the operator to keep agent workspaces and clones outside the vault. If the vault is backed up with Git, propose adding the lines below to the vault's `.gitignore` before the first commit, adjusted to the folder names their tools use. These lines do not affect files Git already tracks: they stay in the history and every backup keeps saving their changes. List such files by path and propose `git rm -r --cached <folder>`, which stops tracking and leaves them on disk. If a browser profile was ever committed or synced, advise signing out of its sessions. Let the operator decide.
+
+`.gitignore` does not affect sync services, and some of them cannot leave out a single subfolder. For a synced vault, propose that the operator move these folders outside it.
+
+```text
+chrome-profile/
+chrome-desktop/
+.claude/worktrees/
+```
+
 ### Choose business sources
 
 1. Ask which data the operator needs, its required history and scope, the available source pointers, and the maximum acceptable age for each source. Start with an empty selection for new setups. Record each allowed lag with a unit, `pending` when undecided, or `unused` only when the operator explicitly marks the source unused.
@@ -144,4 +161,4 @@ Tell the operator three things:
 
 If declined, record `declined` and continue with manual indexing; the option can be taken later by rerunning this part of step 6.
 
-Daily: capture to Raw, review/promote/archive, update the Wiki index, then reindex, or let the next automatic check rebuild if the operator enabled automatic indexing. Weekly: review pending captures, likely sync conflict copies in `<curated>`, and status (including `ox_schedule.py status` when enabled), and verify an authorized private backup. No automatic capture writer, file watcher, cloud sync or paid service is installed by this guide, and no schedule exists unless the operator accepted the opt-in index refresh above.
+Daily: capture to Raw, review/promote/archive, update the Wiki index, then reindex, or let the next automatic check rebuild if the operator enabled automatic indexing. Weekly: review pending captures, likely sync conflict copies in `<curated>`, and status (including `ox_schedule.py status` when enabled). Check the authorized private backup too: read the date of the newest one and open one recent note from it, because a failed backup often gives no warning. No automatic capture writer, file watcher, cloud sync or paid service is installed by this guide, and no schedule exists unless the operator accepted the opt-in index refresh above.

@@ -7,7 +7,7 @@ description: Drafts an interactive HTML report of a work session's done and pend
 
 Authored for One Xoluxion / OX BrainWiki; shipped with OX BrainWiki OS under the repository license.
 
-One page that tells the reader where the session stands: the finding first, a few headline figures, then every item as Done, Pending or Needs <owner>, with filters, search, tick-boxes, and a Delegate button on each open item that copies a request for a new session. The worked example is in [references/data-format.md](references/data-format.md).
+One page that tells the reader where the session stands: the finding first, a few headline figures, then every item as Done, Pending or Needs <owner>, with filters, search and tick-boxes. Each open item has a Copy prompt button that copies a request for a new agent session. Select picks several items, Select all shown picks what the filter leaves, Preview shows the combined request, and Clear resets the selection. A copied item stays selected until Clear, so the next one picked joins the same request. The page never sends anything: the owner pastes the request and reviews it first. The worked example is in [references/data-format.md](references/data-format.md).
 
 ## Rules
 
@@ -43,8 +43,8 @@ Session report progress:
 
 **4. Check the content and the page.**
 - Content: trace every figure, id and Done state in the data file to the tool result or file it came from; remove or mark Pending anything without one. When the report will be sent or shown to anyone besides the person who asked for it, hand this check to a fresh reviewer that did not write the report, with the data file and the sources list.
-- Page: serve the page's folder in the background with `python -u -m http.server 0 --bind 127.0.0.1 --directory <folder>` (browser tools do not open `file://` pages). Port `0` picks a free port, so parallel sessions do not collide; read the port from the `Serving HTTP on` line. Open it at a laptop width and a phone width (about 390 px; use device emulation, since a window resize can stop near 500 px), click each filter chip, search one id, tick one box and click one Delegate button. Stop the server afterwards.
-- Page, by script: `node <skill folder>/scripts/check_report.mjs OUT.html SHOTDIR` runs the overflow, filter, search, tick and Delegate checks at both widths in its own headless Chrome (Node 22+; set `CHROME_PATH` if Chrome is elsewhere) (use it when a browser tool is busy or missing), then look at the two screenshots it saves: a script cannot judge a mislabelled chart.
+- Page: serve the page's folder in the background with `python -u -m http.server 0 --bind 127.0.0.1 --directory <folder>` (browser tools do not open `file://` pages). Port `0` picks a free port, so parallel sessions do not collide; read the port from the `Serving HTTP on` line. Open it at a laptop width and a phone width (about 390 px; use device emulation, since a window resize can stop near 500 px), click each filter chip, search one id, tick one box, and test Select all shown, Preview, Copy prompt and Clear. Stop the server afterwards.
+- Page, by script: `node <skill folder>/scripts/check_report.mjs OUT.html SHOTDIR` runs the overflow, filter, search, tick and prompt checks at both widths in its own headless Chrome (Node 22+; set `CHROME_PATH` if Chrome is elsewhere) (use it when a browser tool is busy or missing), then look at the two screenshots it saves: a script cannot judge a mislabelled chart.
 - Done when every figure has a source, no text overflows, the open-item count changes with the tick, and the chart (if any) labels both values. If a check fails, return to step 2.
 
 **5. Save and publish.**
