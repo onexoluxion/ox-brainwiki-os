@@ -65,6 +65,13 @@ class DelegateBriefs(unittest.TestCase):
                     self.assertEqual(run(report([state, 'Item', 'Waits.', brief]))[0], 1)
             self.assertEqual(run(report([state, 'Item', 'Waits.']))[0], 1)
 
+    def test_open_items_offer_one_copy_prompt_wording(self):
+        code, err, page = run(report(['pending', 'Item', 'Waits.', BRIEF]))
+        self.assertEqual(code, 0, err)
+        for label in ('Copy prompt', 'Select all shown', 'Preview'):
+            self.assertIn(label, page)
+        self.assertNotRegex(page, r'>Delegate<|Codex|Claude')  # the page serves any agent
+
     def test_done_items_take_no_brief(self):
         self.assertEqual(run(report(['done', 'Item', 'Finished.', BRIEF]))[0], 1)
 

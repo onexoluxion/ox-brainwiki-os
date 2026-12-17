@@ -66,12 +66,16 @@ h3{font-size:18px;line-height:1.25}
 .it .why{font-size:14px}
 .it.ticked .act{display:none}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:2px solid var(--ink);padding:12px max(5vw,16px) calc(12px + env(safe-area-inset-bottom,0px))}
-#sheet[hidden]{display:none}
+#sheet{max-height:60vh;overflow:auto}
+#sheet[hidden],.btn[hidden]{display:none}
+#dragPrompt{cursor:grab;user-select:none;padding:8px;color:var(--soft);font-size:14px}
+.it:has(.pk[aria-pressed=true]){outline:2px solid var(--hot)}
+#pickAll:disabled{opacity:.6;cursor:default}
 #sheet .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #say{font-weight:700;flex:1 1 220px;margin:0}
 #copied{display:block;width:100%;height:min(30vh,240px);margin-top:10px;padding:10px;font:14px/1.45 var(--ft);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;resize:vertical}
 #copied[hidden]{display:none}
-body.sheet{padding-bottom:140px}
+body.sheet{padding-bottom:200px}body.sheet:has(#copied:not([hidden])){padding-bottom:60vh}
 .empty{color:var(--soft);padding:12px 0}
 .ref{border-top:1px solid var(--line);color:var(--soft);font-size:14px}
 .ref ul{padding-left:18px;margin:8px 0 0}
@@ -90,14 +94,17 @@ body.sheet{padding-bottom:140px}
 </div></header>
 <nav class="bar" aria-label="Filter items"><div class="wrap" id="chips">
  <input id="q" type="search" aria-label="Search items">
+ <button class="btn" id="pickAll" type="button" hidden title="Select every visible open task with a prompt">Select all shown</button>
  <span class="count" id="count"></span>
 </div></nav>
 <main class="band"><div class="wrap" id="list"></div><p class="wrap empty" id="none" hidden>Nothing matches this filter.</p></main>
 <footer class="band ref"><div class="wrap"><b>Sources and files</b><ul id="srcs"></ul></div></footer>
-<section id="sheet" aria-label="Delegate items" hidden><div class="wrap">
+<section id="sheet" aria-label="Selected items" hidden><div class="wrap">
  <div class="row"><p id="say" role="status"></p>
-  <button class="btn main" id="dgSel" type="button">Delegate selected</button>
-  <button class="btn" id="dgEnd" type="button">Close</button></div>
+  <button class="btn main" id="dgSel" type="button">Copy prompt</button>
+  <button class="btn" id="previewPrompt" type="button" aria-controls="copied" aria-expanded="false">Preview</button>
+  <span id="dragPrompt" draggable="true" title="Drag plain text into a chat that accepts drops">⠿ Drag prompt</span>
+  <button class="btn" id="dgEnd" type="button">Clear</button></div>
  <textarea id="copied" aria-label="Text to paste in the chat" readonly hidden></textarea>
 </div></section>
 <script>
@@ -113,7 +120,7 @@ const LBL = { done: 'Done', pending: 'Pending', owner: 'Needs ' + REPORT.owner }
 $('h1').textContent = REPORT.headline;
 $('lede').innerHTML = fmt(REPORT.lede);
 $('figs').innerHTML = REPORT.figures.map(f => `<div class="fg"><b>${esc(f.value)}</b><span>${esc(f.label)}</span></div>`).join('') +
- '<div class="fg hot"><b id="openN">–</b><span>items still open</span></div>';
+ '<div class="fg hot"><b id="openN">–</b><span>remaining</span></div>';
 if (REPORT.stages && REPORT.stages.length) {
  $('track').hidden = false;
  $('track').innerHTML = REPORT.stages.map(s => `<div class="st${s.state && s.state !== 'done' ? ' ' + s.state : ''}"><b>${esc(s.name)}</b><span>${esc(s.note)}</span></div>`).join('');
@@ -134,7 +141,7 @@ const acts = (it, id) => {
  const b = it[3]; if (it[0] === 'done' || !b) return '';
  if (b.none) return `<p class="why"><b>Nothing to delegate.</b> ${fmt(b.none)}</p>`;
  return (b.yours ? `<p class="why"><b>Only ${esc(REPORT.owner)} can:</b> ${fmt(b.yours)}</p>` : '') +
-  `<div class="act"><button class="btn main dg" type="button" data-dg="${esc(id)}" aria-label="Delegate: ${esc(it[1])}">Delegate</button>` +
+  `<div class="act"><button class="btn main dg" type="button" data-dg="${esc(id)}" aria-label="Copy prompt: ${esc(it[1])}">Copy prompt</button>` +
   `<button class="btn pk" type="button" data-pk="${esc(id)}" aria-pressed="${picked.has(id)}" aria-label="Select: ${esc(it[1])}">${picked.has(id) ? 'Selected' : 'Select'}</button></div>`;
 };
 const brief = (g, it, n) => {
@@ -154,21 +161,50 @@ const request = ids => {
   'Check the current state first, because the report may be out of date. My go-ahead covers the steps under Do. Ask me before anything under Ask me first, and before any other push, merge, delete, send, payment or account change.'
  ].join('\n\n');
 };
-const sheet = (msg, text) => {
- $('sheet').hidden = false; document.body.classList.add('sheet');
- $('say').textContent = msg; $('dgSel').hidden = !picked.size || !!text;
- $('copied').hidden = !text; $('copied').value = text || '';
-};
-const shut = () => { $('sheet').hidden = true; document.body.classList.remove('sheet'); };
-const pickBar = () => picked.size ? sheet(`${picked.size} selected`) : shut();
-async function delegate(ids) {
- const text = request(ids); let ok = true;
+let revision = 0;
+function preview(show) {
+ $('copied').hidden = !show;
+ $('previewPrompt').setAttribute('aria-expanded', String(show));
+ $('previewPrompt').textContent = show ? 'Hide preview' : 'Preview';
+}
+function pickBar() {
+ revision++;
+ $('sheet').hidden = !picked.size;
+ document.body.classList.toggle('sheet', !!picked.size);
+ const eligible = [...list.querySelectorAll('.pk:not(:disabled)')];
+ const hidden = picked.size - eligible.filter(p => picked.has(p.dataset.pk)).length;
+ $('pickAll').hidden = !eligible.length;
+ $('pickAll').disabled = eligible.every(p => picked.has(p.dataset.pk));
+ $('say').textContent = picked.size + ' selected' + (hidden ? ' (' + hidden + ' outside filter)' : '');
+ for (const b of list.querySelectorAll('.dg')) {
+  b.hidden = !!picked.size;
+ }
+ $('copied').value = picked.size ? request([...picked]) : '';
+ if (!picked.size) preview(false);
+}
+async function delegate() {
+ if (!picked.size) return;
+ const version = ++revision;
+ const text = $('copied').value;
+ preview(true);
+ let ok = true;
  try { await navigator.clipboard.writeText(text); } catch (e) { ok = false; }
- sheet(ok ? 'Copied. Paste it in your agent\'s chat to start the session.' : 'Copy was blocked. Copy the text below, then paste it in your agent\'s chat.', text);
+ if (version !== revision) return;
+ $('say').textContent = ok ? 'Copied ' + picked.size + '. Paste it in your agent\'s chat and review it before sending.' : 'Copy was blocked. Copy the selected text by hand.';
  if (!ok) { $('copied').focus(); $('copied').select(); }
 }
-$('dgSel').addEventListener('click', () => delegate([...picked]));
-$('dgEnd').addEventListener('click', () => { picked.clear(); shut(); render(); });
+$('dragPrompt').addEventListener('dragstart', e => {
+ if (!picked.size || !e.dataTransfer) return e.preventDefault();
+ e.dataTransfer.effectAllowed = 'copy';
+ e.dataTransfer.setData('text/plain', $('copied').value);
+});
+$('previewPrompt').addEventListener('click', () => preview($('copied').hidden));
+$('pickAll').addEventListener('click', () => {
+ for (const p of list.querySelectorAll('.pk:not(:disabled)')) picked.add(p.dataset.pk);
+ render();
+});
+$('dgSel').addEventListener('click', delegate);
+$('dgEnd').addEventListener('click', () => { picked.clear(); render(); });
 let filt = 'all';
 const list = $('list'), q = $('q');
 function render() {
@@ -191,11 +227,17 @@ function render() {
  $('none').hidden = shown > 0;
  $('count').textContent = `${shown} shown`;
  $('openN').textContent = open;
+ for (const b of list.querySelectorAll('.pk,.dg')) b.disabled = !!ticks[b.dataset.pk || b.dataset.dg];
+ pickBar();
 }
 list.addEventListener('click', e => {
  const d = e.target.closest('[data-dg]'), p = e.target.closest('[data-pk]');
- if (d) delegate([d.dataset.dg]);
- if (p) {
+ if (d && !d.disabled) {
+  picked.add(d.dataset.dg);
+  render();
+  delegate();
+ }
+ if (p && !p.disabled) {
   const id = p.dataset.pk, on = !picked.has(id);
   if (on) picked.add(id); else picked.delete(id);
   p.setAttribute('aria-pressed', on); p.textContent = on ? 'Selected' : 'Select'; pickBar();
@@ -206,9 +248,11 @@ list.addEventListener('change', e => {
  const id = e.target.dataset.id; if (!id) return;
  if (e.target.checked) ticks[id] = 1; else delete ticks[id];
  save();
+ for (const b of e.target.closest('.it').querySelectorAll('.pk,.dg')) b.disabled = e.target.checked;
  if (e.target.checked && picked.delete(id)) {
-  const p = e.target.closest('.it').querySelector('.pk'); p.setAttribute('aria-pressed', false); p.textContent = 'Select'; pickBar();
+  const p = e.target.closest('.it').querySelector('.pk'); p.setAttribute('aria-pressed', false); p.textContent = 'Select';
  }
+ pickBar();
  e.target.closest('.it').classList.toggle('ticked', e.target.checked);
  $('openN').textContent = REPORT.groups.reduce((n, g) => n + g.items.filter(it => it[0] !== 'done' && !ticks[tk(g, it)]).length, 0);
 });

@@ -100,7 +100,7 @@ def check_clock(d):
 
 
 def check_brief(brief, where):
-    """What the Delegate button copies: a step the agent can do and how to tell it is done, or why there is none."""
+    """What the Copy prompt button copies: a step the agent can do and how to tell it is done, or why there is none."""
     if not isinstance(brief, dict):
         fail(f"{where}: an open item needs a fourth value, the delegate brief. {SEE}")
     unknown = set(brief) - {"do", "done", "ask", "yours", "files", "none"}

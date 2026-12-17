@@ -22,7 +22,7 @@
 
 ## Delegate brief
 
-Each open item ends with one object. The page turns it into a **Delegate** button that copies a request for a new agent session, and the owner pastes it in the chat. Backticks are allowed.
+Each open item ends with one object. The page turns it into a **Copy prompt** button that copies a request for a new agent session, and the owner pastes it in the chat. Backticks are allowed.
 
 | Key | Required | Value |
 |---|---|---|
