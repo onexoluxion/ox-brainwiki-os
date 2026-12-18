@@ -1,28 +1,32 @@
 # OX BrainWiki OS
 
-[Website](https://bw.onexoluxion.com/) · [Quick start](#install) · [Releases](https://github.com/onexoluxion/ox-brainwiki-os/releases) · [Apache 2.0](LICENSE)
+**Save your business rules once. Ask for the source in your next AI chat.**
+
+OX BrainWiki OS is a free, open-source kit for keeping a business playbook in local Markdown. Edit your rules in Obsidian, then ask Codex or Claude Code to find a rule you approved and show you the file it came from.
+
+**[Quick start](#install)** · [Guided setup](https://bw.onexoluxion.com/onboarding/) · [Website](https://bw.onexoluxion.com/) · [Releases](https://github.com/onexoluxion/ox-brainwiki-os/releases) · [Apache 2.0](LICENSE)
+
+Works on Windows and Apple silicon Macs with macOS 15 or later. Requires Python 3.12.
 
 ![OX BrainWiki OS by One Xoluxion. A free kit to build your business BrainWiki.](docs/media/brainwiki-hero.jpg)
 
-**Save your business rules once. Use them in your next AI chat.**
-
-OX BrainWiki OS is a free, open-source kit that keeps your playbook in local Markdown files you can open in Obsidian. Connect Codex or Claude Code so it can find your approved rules and show you the source.
-
-Runs on **Windows** and **Apple silicon Macs with macOS 15 or later**.
-
 ## Features
 
-- **Your files, in Obsidian.** Edit your Wiki and follow source links in the free desktop app. The kit needs no Obsidian account, paid Sync or Publish plan, or community plugins. [Obsidian license](https://obsidian.md/license)
-- **Read-only retrieval.** The connector indexes locally and gives your AI client four tools: `search`, `read`, `list` and `status`. Your client's model and data settings apply to the content it retrieves. [How retrieval behaves](#how-retrieval-behaves)
-- **An authoritative source for each task.** Project cabinets tell your agent which source to check for a task and where the result belongs. Calibrate skills record your preferred register, sources and limits. [Project cabinets](cabinet/README.md) · [Calibrate](skills/calibrate/SKILL.md)
-- **Review new knowledge before it enters the Wiki.** Capture proposals in Raw, promote approved material into the Wiki and preserve the original in Archive. Guided onboarding sets up those folders, your private identity and a first cabinet. [Onboarding](#onboard)
-- **Summarize a work session.** The session-report skill (formerly section-report) builds a local interactive page showing what finished, what is pending and what needs your input. Copy one open item, or several at once, as a ready request for a new agent session. [Session report](skills/session-report/SKILL.md)
+Start with one rule your team uses. Save the approved version in the Wiki, ask for it in a fresh chat, and open the cited file to check the answer. [Try the launch-approval example](https://bw.onexoluxion.com/#workflow).
+
+- Edit notes and follow source links in Obsidian's free desktop app. You can use the kit without an Obsidian account, a paid Sync or Publish plan, or community plugins. [Obsidian license](https://obsidian.md/license)
+- The read-only connector builds its index locally and offers `search`, `read`, `list` and `status`. Your AI client's model and data settings apply to any retrieved content it receives. [How retrieval behaves](#how-retrieval-behaves)
+- A [project cabinet](cabinet/README.md) tells the agent where to find the authoritative source and where to put the result. [Calibrate](skills/calibrate/SKILL.md) records your preferred register, sources and limits.
+- Keep proposals in Raw until reviewed. Promote approved material to the Wiki and preserve originals in Archive. [Onboarding](#onboard) sets up these folders, your private identity and a first cabinet.
+- The [session-report skill](skills/session-report/SKILL.md), formerly section-report, builds a local page showing what finished, what remains open and what needs your input. Use **Copy prompt** to bring one or more open items into a new agent session.
 
 ![A tray for drafts, a checked file in the Wiki folder, and a locked archive box.](docs/media/brainwiki-capture.webp)
 
 ## Install
 
-Install Python 3.12, uv, Git, the [free Obsidian app](https://obsidian.md/download), and your chosen agent client. Keep three separate locations: the clean code clone, your private Wiki vault, and a private runtime folder containing configuration/state/logs. On Windows, open PowerShell from a short parent path:
+Install Python 3.12, uv, Git, the [free Obsidian app](https://obsidian.md/download), and Codex or Claude Code. Keep the code clone, your private Wiki vault, and the private runtime folder for configuration, index state and logs in separate locations.
+
+On Windows, open PowerShell from a short parent path. For Apple silicon, use [Mac quick start](#mac-quick-start).
 
 ```powershell
 git clone https://github.com/onexoluxion/ox-brainwiki-os.git
@@ -30,11 +34,11 @@ cd ox-brainwiki-os
 uv sync --frozen --python 3.12
 ```
 
-On Windows, the model cache lives under the state directory. Paths longer than 259 characters fail unless long paths are enabled. With long paths disabled, the connector refuses a state path longer than 136 characters.
+On Windows, the model cache lives under the state directory. With long paths disabled, paths over 259 characters fail and the connector refuses state paths over 136 characters.
 
-Then follow [Onboard](#onboard) to create or adopt the vault before indexing.
+Follow [Onboard](#onboard) to create or adopt your vault before indexing. Then [connect your agent](#agent-connection) and verify one answer against its source.
 
-Upgrading from v0.3.0: run `git pull` and the same `uv sync` command, then update your agent's registration to the new path in [Agent connection](#agent-connection). Your vault, configuration and index carry over. [Release notes](docs/releases/v0.4.0.md).
+**Upgrading from v0.3.0?** Run `git pull` and your platform's `uv sync` command, then follow [Agent connection](#agent-connection) to update the registered path. Your vault, configuration and index carry over. [v0.4.0 release notes](docs/releases/v0.4.0.md)
 
 ### Mac quick start
 
@@ -46,7 +50,7 @@ cd ox-brainwiki-os
 uv sync --frozen --python 3.12 --managed-python
 ```
 
-Open the clone as a project in Codex or Claude Code and ask it to follow [the onboarding skill](skills/onboard/SKILL.md). It helps you open your Wiki in Obsidian, create a private runtime folder, index your approved notes, and connect your client. The executable on macOS is `.venv/bin/python`. Clone `main` for the macOS build.
+Open the clone as a project in Codex or Claude Code and ask it to follow [the onboarding skill](skills/onboard/SKILL.md). It helps you open your Wiki in Obsidian, create a private runtime folder, index your approved notes, and connect your client. Use `.venv/bin/python` on macOS. Apple silicon support is included in [v0.4.0](docs/releases/v0.4.0.md).
 
 Developer demo only: commands without `--config` use fictional fixtures. Historical 2026-11-06 fixture receipt: `uv sync` exit 0 (5 s); `index` exit 0 (27 s with a state path of 46 characters, including the first model download, 67 MB state directory afterwards); `status` exit 0 reporting `"fresh": true`; `serve` started the stdio server and exited 0 when its stdin closed.
 
@@ -88,7 +92,7 @@ During [source setup](skills/onboard/SKILL.md#choose-business-sources), the oper
 
 Full acceptance requires an observed/operator-confirmed Obsidian vault, fresh/complete index, exact and semantic retrieval, original/hash readback, Raw exclusion, and checks through the chosen agent client. Runtime-ready and pending desktop/client checks are reported separately. [Fictional onboarding scenario](skills/onboard/example-answers.md).
 
-Verified on 2026-11-09: Obsidian desktop folder/capture/link navigation, reviewed archival promotion, and actual Codex/Claude retrieval all passed in one clean fictional vault. Both agent runs exited 0. These results qualify that tested setup; they do not replace acceptance for a new installation. [Results and limits](ONBOARDING_VALIDATION.md).
+On November 9, 2026, one clean fictional vault passed checks for Obsidian navigation, reviewed promotion and archiving, and retrieval through Codex and Claude Code. Both agent runs exited 0. Repeat acceptance in your own installation. [Results and limits](ONBOARDING_VALIDATION.md).
 
 ## Daily use
 
@@ -141,7 +145,7 @@ The scheduler indexes only what the approved rules allow. The connector remains 
 - Python 3.12 is required. The locked macOS embedding runtime targets Apple silicon.
 - The embedding model download is not pinned by the code; the tested revision and artifact hashes are in `MODEL_PROVENANCE.json`.
 - Obsidian desktop and Codex/Claude CLI acceptance passed in a clean fictional vault on 2026-11-09. Fresh-machine setup, persistent registrations and other client surfaces still need their own checks; see [validation limits](ONBOARDING_VALIDATION.md).
-- Windows path length: see Install.
+- See [Install](#install) for Windows path limits.
 - Semantic search needs a completed index; exact search and `read` work without it.
 - Automatic indexing is opt-in, per user and per configuration. It runs only while that user is signed in, checks on a five-minute interval rather than watching files, sends no notification when it holds or fails (read `ox_schedule.py status`), and stops for operator review whenever the configuration file changes. A refresh interrupted without a restart is held for the operator, not retried. Check [ONBOARDING_VALIDATION.md](ONBOARDING_VALIDATION.md) for recorded results before relying on it; manual `index` remains the fallback.
 
@@ -151,4 +155,4 @@ The scheduler indexes only what the approved rules allow. The connector remains 
 - MCPVault by Mauricio Wolff / bitbonsai (MIT) informed the architecture; no code copied, no endorsement implied.
 - OX BrainWiki OS is by One Xoluxion, Apache License 2.0 (see LICENSE).
 - One Xoluxion artwork from the [OX BrainWiki OS website](https://bw.onexoluxion.com/) appears in the hero and capture illustrations.
-- The wiki-of-notes idea follows Andrej Karpathy's description of an LLM-maintained personal wiki (primary-source citation pending).
+- The wiki-of-notes idea follows [Andrej Karpathy's LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f).
