@@ -8,11 +8,16 @@ OX BrainWiki OS is a free, open-source kit for keeping a business playbook in lo
 
 Works on Windows and Apple silicon Macs with macOS 15 or later. Requires Python 3.12.
 
-![OX BrainWiki OS by One Xoluxion. A free kit to build your business BrainWiki.](docs/media/brainwiki-hero.jpg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/brainwiki-hero.jpg">
+  <img src="docs/media/brainwiki-live.webp" width="1000" alt="OX BrainWiki OS by One Xoluxion. Neurons light up the human half of a brain, then cross over and power the circuit board that forms the AI half.">
+</picture>
+
+**[See it live](https://bw.onexoluxion.com/).** Ask the brain who approves a launch, then change the rule and watch the checklist follow. The demo uses sample data and runs in your browser.
 
 ## Features
 
-Start with one rule your team uses. Save the approved version in the Wiki, ask for it in a fresh chat, and open the cited file to check the answer. [Try the launch-approval example](https://bw.onexoluxion.com/#workflow).
+Start with one rule your team uses. Save the approved version in the Wiki, ask for it in a fresh chat, and open the cited file to check the answer. [Try the launch-approval example](https://bw.onexoluxion.com/#workflow), then scroll on to follow one rule from your files to your AI.
 
 - Edit notes and follow source links in Obsidian's free desktop app. You can use the kit without an Obsidian account, a paid Sync or Publish plan, or community plugins. [Obsidian license](https://obsidian.md/license)
 - The read-only connector builds its index locally and offers `search`, `read`, `list` and `status`. Your AI client's model and data settings apply to any retrieved content it receives. [How retrieval behaves](#how-retrieval-behaves)
@@ -92,7 +97,9 @@ During [source setup](skills/onboard/SKILL.md#choose-business-sources), the oper
 
 Full acceptance requires an observed/operator-confirmed Obsidian vault, fresh/complete index, exact and semantic retrieval, original/hash readback, Raw exclusion, and checks through the chosen agent client. Runtime-ready and pending desktop/client checks are reported separately. [Fictional onboarding scenario](skills/onboard/example-answers.md).
 
-On November 9, 2026, one clean fictional vault passed checks for Obsidian navigation, reviewed promotion and archiving, and retrieval through Codex and Claude Code. Both agent runs exited 0. Repeat acceptance in your own installation. [Results and limits](ONBOARDING_VALIDATION.md).
+On November 9, 2026, one clean fictional vault passed checks for Obsidian navigation, reviewed promotion and archiving, and retrieval through Codex and Claude Code. Both agent runs exited 0. Repeat acceptance in your own installation. [Results and limits](ONBOARDING_VALIDATION.md#full-onboarding-acceptance--2026-11-09).
+
+On November 21, 2026, [automatic indexing](#automatic-indexing-in-040) in v0.4.0 passed on one Windows 11 PC. After an automatic refresh in a sample vault, Codex and Claude Code both found the updated delivery date and cited the Wiki note. Neither could read the draft. Retrieval through either client has not been checked on a Mac. [Results and limits](ONBOARDING_VALIDATION.md#automatic-indexing-acceptance--2026-11-21).
 
 ## Daily use
 
