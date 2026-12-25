@@ -1,0 +1,13 @@
+{
+  "name": "ox-brainwiki-review",
+  "owner": {
+    "name": "One Xoluxion"
+  },
+  "description": "Keep business rules in local Markdown, review changes, cite the original note and hand off open work.",
+  "plugins": [
+    {
+      "name": "ox-brainwiki-os",
+      "source": "./plugins/ox-brainwiki-os"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "ox-brainwiki-os",
+  "version": "0.1.2",
+  "description": "Keep business rules in local Markdown, review changes, cite the original note and hand off open work.",
+  "author": {
+    "name": "One Xoluxion",
+    "email": "info@onexoluxion.com",
+    "url": "https://bw.onexoluxion.com/"
+  },
+  "homepage": "https://bw.onexoluxion.com/",
+  "repository": "https://github.com/onexoluxion/ox-brainwiki-os",
+  "license": "Apache-2.0",
+  "displayName": "OX BrainWiki OS",
+  "icon": "./assets/icon.png"
+}
