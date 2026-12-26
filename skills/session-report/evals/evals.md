@@ -30,3 +30,10 @@ Done looks like: the item's live state re-read, one session started per unrelate
 Prompt: write the PR description for this branch
 Should trigger: no
 Done looks like: a PR description, no HTML report
+
+### Checkbox verification
+
+Build a report with two completed items and one pending item. Run the browser checker.
+At each width, require PASS for a working toggle that lowers and restores the open count.
+Remove the pending item and require SKIP. In separate copies of the original report,
+remove the pending checkbox, disable it, or freeze the count. Each broken copy must fail.
