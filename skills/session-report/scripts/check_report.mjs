@@ -54,7 +54,31 @@ for (const w of [1366, 390]) {
     document.querySelectorAll('.chip')[0].click();
     const word=(document.querySelector('#list code')?.textContent||'').slice(0,12),s=q('#q');out.word=word;
     if(word){s.value=word;s.dispatchEvent(new Event('input',{bubbles:true}));out.found=boxes().length;s.value='';s.dispatchEvent(new Event('input',{bubbles:true}))}
-    const box=boxes().find(x=>!x.disabled);if(box){box.click();out.open1=q('#openN').textContent;box.click();out.open2=q('#openN').textContent}
+    // A missing or disabled control on an open card is a failure, even if
+    // the displayed count is also broken. Re-query after each possible render.
+    const cards=[...document.querySelectorAll('#list .it')];
+    const pending=cards.filter(c=>!c.querySelector('.t-done'));
+    const enabled=boxes().filter(b=>!b.disabled);
+    out.checkbox='FAIL';
+    if(cards.length===out.all && String(pending.length)===out.open0 &&
+       enabled.length===pending.length && cards.every(c=>{
+         const controls=c.querySelectorAll('input[type=checkbox]');
+         return controls.length===1 && controls[0].disabled===!!c.querySelector('.t-done');
+       })){
+      if(!pending.length) out.checkbox='SKIP';
+      else {
+        const id=enabled[0].dataset.id;
+        const current=()=>boxes().find(b=>b.dataset.id===id && !b.disabled);
+        if(id && !enabled[0].checked){
+          enabled[0].click();
+          const checked=current();
+          const decreased=checked?.checked && q('#openN').textContent===String(pending.length-1);
+          checked?.click();
+          if(decreased && current()?.checked===false && q('#openN').textContent===out.open0)
+            out.checkbox='PASS';
+        }
+      }
+    }
     return out})()`);
   const g = await ev(`(async()=>{const all=s=>[...document.querySelectorAll(s)],q=s=>document.querySelector(s),wait=()=>new Promise(r=>setTimeout(r,60));
     const open=all('#list .it').filter(x=>!x.querySelector('.t-done')),bare=open.filter(x=>!x.querySelector('.dg')&&!x.querySelector('.why')).length;
@@ -80,6 +104,7 @@ for (const w of [1366, 390]) {
     handled.click();q('#dgEnd').click();
     const p=all('.pk').slice(0,2);out.want=p.length;p.forEach(b=>b.click());set(async t=>{got=t});q('#dgSel').click();await wait();
     out.many=p.every(b=>got.includes(b.getAttribute('aria-label').slice(8)));q('#dgEnd').click();out.clear=!all('.pk[aria-pressed=true]').length;return out})()`);
+  if (!r || !g) { ok(false, `${w}px: report controls unavailable`); continue; }
   ok(g.bare === 0 && g.doneWith === 0, `${w}px: all ${g.open} open items have a Copy prompt button or a reason, and no done item has one`);
   if (g.n) { ok(g.one && !g.over, `${w}px: Copy prompt copies a full request and shows it without overflow`);
     ok(g.blocked && g.closed, `${w}px: when copying is blocked the text stays on screen, and Clear hides it`);
@@ -90,7 +115,8 @@ for (const w of [1366, 390]) {
   ok(r.scrollW <= r.innerW && r.over === 0, `${w}px: no horizontal overflow (${r.scrollW} <= ${r.innerW}, ${r.over} elements past the edge)`);
   ok(r.all > 0 && new Set(r.chips.map(x => x.split('=').pop())).size > 1, `${w}px: ${r.all} items; the filter chips change the list (${r.chips.join(', ')})`);
   ok(!r.word || (r.found > 0 && r.found < r.all), `${w}px: searching "${r.word}" narrows ${r.all} items to ${r.found}`);
-  ok(r.open1 == null || (+r.open1 === +r.open0 - 1 && r.open2 === r.open0), `${w}px: ticking one box moves the open count ${r.open0} -> ${r.open1} -> ${r.open2}`);
+  if (r.checkbox === 'SKIP') console.log(`SKIP ${w}px: no open items to toggle`);
+  else ok(r.checkbox === 'PASS', `${w}px: open checkbox toggles and restores the count`);
 }
 ok(errs.length === 0, 'no console errors or exceptions' + (errs.length ? ': ' + errs.join('; ') : ''));
 console.log(fail ? fail + ' FAILED' : 'ALL PASS' + (shots ? ' (screenshots in ' + shots + ': look at them, a script cannot judge a mislabelled chart)' : ''));
