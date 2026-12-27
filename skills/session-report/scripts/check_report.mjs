@@ -63,8 +63,11 @@ for (const w of [1440, 390]) {
     const out={scrollW:d.scrollWidth,innerW:innerWidth,over,all:boxes().length,chips:[],open0:q('#openN').textContent};
     for(const c of document.querySelectorAll('.chip')){c.click();out.chips.push(c.textContent.trim()+'='+boxes().length)}
     document.querySelectorAll('.chip')[0].click();
-    const word=(document.querySelector('#list code')?.textContent||'').slice(0,12),s=q('#q');out.word=word;
-    if(word){s.value=word;s.dispatchEvent(new Event('input',{bubbles:true}));out.found=boxes().length;s.value='';s.dispatchEvent(new Event('input',{bubbles:true}))}
+    // Text from an item must find it, text no item holds must empty the list, and clearing must bring all back.
+    // A count that only shrinks is no test: a view can hold one item.
+    const word=(document.querySelector('#list code')?.textContent||'').slice(0,12),s=q('#q');
+    const find=t=>{s.value=t;s.dispatchEvent(new Event('input',{bubbles:true}));return boxes().length};
+    out.found=word?find(word):1;out.none=find('zq no item holds this zq');out.back=find('');
     // A missing or disabled control on an open card is a failure, even if
     // the displayed count is also broken. Re-query after each possible render.
     const cards=[...document.querySelectorAll('#list .it')];
@@ -131,7 +134,7 @@ for (const w of [1440, 390]) {
   if (shots) { const s = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); writeFileSync(join(shots, `report-${w}.png`), Buffer.from(s.data, 'base64')); }
   ok(r.scrollW <= r.innerW && r.over === 0, `${w}px: no horizontal overflow (${r.scrollW} <= ${r.innerW}, ${r.over} elements past the edge)`);
   ok(r.all > 0 && new Set(r.chips.map(x => x.split('=').pop())).size > 1, `${w}px: ${r.all} items; the filter chips change the list (${r.chips.join(', ')})`);
-  ok(!r.word || (r.found > 0 && r.found < r.all), `${w}px: search did not narrow the item list`);
+  ok(r.found > 0 && r.none === 0 && r.back === r.all, `${w}px: search did not narrow the item list`);
   ok(['PASS','SKIP'].includes(r.checkbox), `${w}px: missing, disabled or broken checkbox or incorrect open count`);
   viewports.push({
     width: w,
