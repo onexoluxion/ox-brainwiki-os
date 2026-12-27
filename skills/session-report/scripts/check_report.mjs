@@ -62,12 +62,16 @@ for (const w of [1440, 390]) {
     const over=[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&!e.closest('svg')&&e.getBoundingClientRect().right>innerWidth+1).length;
     const out={scrollW:d.scrollWidth,innerW:innerWidth,over,all:boxes().length,chips:[],open0:q('#openN').textContent};
     for(const c of document.querySelectorAll('.chip')){c.click();out.chips.push(c.textContent.trim()+'='+boxes().length)}
+    // Search in the All view: a word from an item shows only cards that hold it, a word no item holds empties
+    // the list, and clearing brings every item back. A shorter list is no test: a report can hold one item.
+    q('.chip[data-f=all]').click();
+    const total=boxes().length,word=(q('#list code')?.textContent||'').slice(0,12).trim().toLowerCase(),s=q('#q');
+    const find=t=>{s.value=t;s.dispatchEvent(new Event('input',{bubbles:true}));return [...document.querySelectorAll('#list .it')]};
+    const holds=c=>(c.textContent+' '+c.closest('section').querySelector('h2').textContent).toLowerCase().includes(word);
+    const hits=word&&find(word),hit=!word||hits.length>0&&hits.every(holds);
+    const none=find('zq no item holds this zq').length,back=find('').length;
+    out.search=hit&&none===0&&back===total;
     document.querySelectorAll('.chip')[0].click();
-    // Text from an item must find it, text no item holds must empty the list, and clearing must bring all back.
-    // A count that only shrinks is no test: a view can hold one item.
-    const word=(document.querySelector('#list code')?.textContent||'').slice(0,12),s=q('#q');
-    const find=t=>{s.value=t;s.dispatchEvent(new Event('input',{bubbles:true}));return boxes().length};
-    out.found=word?find(word):1;out.none=find('zq no item holds this zq');out.back=find('');
     // A missing or disabled control on an open card is a failure, even if
     // the displayed count is also broken. Re-query after each possible render.
     const cards=[...document.querySelectorAll('#list .it')];
@@ -134,7 +138,7 @@ for (const w of [1440, 390]) {
   if (shots) { const s = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); writeFileSync(join(shots, `report-${w}.png`), Buffer.from(s.data, 'base64')); }
   ok(r.scrollW <= r.innerW && r.over === 0, `${w}px: no horizontal overflow (${r.scrollW} <= ${r.innerW}, ${r.over} elements past the edge)`);
   ok(r.all > 0 && new Set(r.chips.map(x => x.split('=').pop())).size > 1, `${w}px: ${r.all} items; the filter chips change the list (${r.chips.join(', ')})`);
-  ok(r.found > 0 && r.none === 0 && r.back === r.all, `${w}px: search did not narrow the item list`);
+  ok(r.search, `${w}px: search does not filter the item list correctly`);
   ok(['PASS','SKIP'].includes(r.checkbox), `${w}px: missing, disabled or broken checkbox or incorrect open count`);
   viewports.push({
     width: w,
