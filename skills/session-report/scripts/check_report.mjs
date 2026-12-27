@@ -72,7 +72,9 @@ for (const w of [1440, 390]) {
     const word=text.trim().split(/[\\r\\n]/)[0].slice(0,12).trim().toLowerCase();
     const find=t=>{s.value=t;s.dispatchEvent(new Event('input',{bubbles:true}));return [...document.querySelectorAll('#list .it')]};
     const holds=c=>(c.textContent+' '+c.closest('section').querySelector('h2').textContent).toLowerCase().includes(word);
-    const hits=find(word),due=details.filter(p=>p.textContent.toLowerCase().includes(word)).length;
+    // The page searches the detail as written, backticks included, so put them back before counting.
+    const written=p=>{const c=p.cloneNode(true);c.querySelectorAll('code').forEach(k=>k.textContent='\\u0060'+k.textContent+'\\u0060');return c.textContent.toLowerCase()};
+    const due=details.filter(p=>written(p).includes(word)).length,hits=find(word);
     const none=find('zq no item holds this zq').length,back=find('').length;
     first.click();
     const here=find(word).length,want=hits.filter(c=>first===all||!c.querySelector('.t-done')).length;find('');
