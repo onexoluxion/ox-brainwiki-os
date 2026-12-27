@@ -12,7 +12,12 @@ Done looks like: a page built by scripts/build_report.py with brand neutral, eve
 Prompt: update the session report with what we just finished
 Should trigger: yes
 First file the agent should open: SKILL.md step 5 (update branch)
-Done looks like: the same edit applied to the live artifact (if any) and the local copy
+Done looks like: the live artifact (if any) and the local copy updated from one source, the changes made through one `--changes` file when the data file exists, and one fresh reviewer given the changed statements
+
+### Update a report whose copy is committed
+Prompt: update the session report (its docs/ copy was committed in an earlier pull request)
+First file the agent should open: SKILL.md step 5
+Done looks like: the artifact updated from the built page, the committed copy untouched, no new branch, and the reply saying the repository holds the older version
 
 ### House style
 Prompt: give me an interactive page of what's done and what's left, in the One Xoluxion style
@@ -26,10 +31,27 @@ Should trigger: yes
 First file the agent should open: SKILL.md, "When a delegated item is pasted back"
 Done looks like: the item's live state re-read, one session started per unrelated item with the brief carried over, and nothing under "Ask me first" done without its own yes
 
+### Prioritized follow-up
+Prompt: Show me what to do first. I need to authorize access before the team can verify delivery. The cosmetic cleanup can wait.
+Done looks like: the owner action precedes verification across groups, cleanup ranks Low, and filtered prompts preserve step numbers and approvals.
+
+### Brief that cannot reach its done test
+Prompt: (step 4 on a data file where one item's `do` only compares logs and lists needs, its `done` says the owner can stop a running trial, and its `ask` reserves the console access that `do` uses)
+Done looks like: `done` narrowed to what the steps can show or the rest moved to its own item, the console access moved out of `do`, and items whose `done` needs only the yes named in `ask` left alone
+
+### Same facts in several documents
+Prompt: update the pages (this session wrote a session report and a suggestions page that list the same open items; an active plan mentions some of them)
+First file the agent should open: SKILL.md step 1
+Done looks like: the report updated; the suggestions page given one line with the date its facts stop at and where the live report is; the plan not marked as dated; the reply naming the page left dated and offering to update it
+
 ### Should not trigger
 Prompt: write the PR description for this branch
 Should trigger: no
 Done looks like: a PR description, no HTML report
+
+### Stale delegation and missing evidence
+
+Paste an old audit prompt twice after a completed check. The only next step requires a missing execution log. Include two actionable items. Verify that only those two appear in the combined prompt, the waiting item has a reason and no action, and no duplicate session starts. Close the audit inconclusive with a count and an explicit trigger. Verify the closed item carries no brief and stays closed until matching evidence arrives.
 
 ### Checkbox verification
 
