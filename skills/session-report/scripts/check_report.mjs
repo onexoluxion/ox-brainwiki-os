@@ -62,16 +62,21 @@ for (const w of [1440, 390]) {
     const over=[...document.querySelectorAll('body *')].filter(e=>e.offsetParent&&!e.closest('svg')&&e.getBoundingClientRect().right>innerWidth+1).length;
     const out={scrollW:d.scrollWidth,innerW:innerWidth,over,all:boxes().length,chips:[],open0:q('#openN').textContent};
     for(const c of document.querySelectorAll('.chip')){c.click();out.chips.push(c.textContent.trim()+'='+boxes().length)}
-    // Search in the All view: a word from an item shows only cards that hold it, a word no item holds empties
-    // the list, and clearing brings every item back. A shorter list is no test: a report can hold one item.
-    q('.chip[data-f=all]').click();
-    const total=boxes().length,word=(q('#list code')?.textContent||'').slice(0,12).trim().toLowerCase(),s=q('#q');
+    // Search in the All view: a word from an item shows every card whose detail holds it and no card without it,
+    // a word no item holds empties the list, and clearing brings every item back. The first view must find the
+    // same cards. A shorter list is no test: a report can hold one item. The word comes from a detail or a title,
+    // because the page does not search the rest of a card.
+    const first=q('.chip'),all=q('.chip[data-f=all]'),s=q('#q');all.click();
+    const total=boxes().length,details=[...document.querySelectorAll('#list .it h3+p')];
+    const text=q('#list .it h3+p code')?.textContent||q('#list .it input').getAttribute('aria-label').slice('Mark handled: '.length);
+    const word=text.trim().split(/[\\r\\n]/)[0].slice(0,12).trim().toLowerCase();
     const find=t=>{s.value=t;s.dispatchEvent(new Event('input',{bubbles:true}));return [...document.querySelectorAll('#list .it')]};
     const holds=c=>(c.textContent+' '+c.closest('section').querySelector('h2').textContent).toLowerCase().includes(word);
-    const hits=word&&find(word),hit=!word||hits.length>0&&hits.every(holds);
+    const hits=find(word),due=details.filter(p=>p.textContent.toLowerCase().includes(word)).length;
     const none=find('zq no item holds this zq').length,back=find('').length;
-    out.search=hit&&none===0&&back===total;
-    document.querySelectorAll('.chip')[0].click();
+    first.click();
+    const here=find(word).length,want=hits.filter(c=>first===all||!c.querySelector('.t-done')).length;find('');
+    out.search=hits.length>0&&hits.length>=due&&hits.every(holds)&&none===0&&back===total&&here===want;
     // A missing or disabled control on an open card is a failure, even if
     // the displayed count is also broken. Re-query after each possible render.
     const cards=[...document.querySelectorAll('#list .it')];
