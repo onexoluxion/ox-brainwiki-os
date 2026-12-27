@@ -1,4 +1,4 @@
-"""The session-report builder: home-folder warnings, delegate briefs and clock times."""
+"""The session-report builder: home-folder warnings, delegate briefs, work order, changes files and clock times."""
 import copy
 import json
 import os
@@ -83,7 +83,7 @@ class DelegateBriefs(unittest.TestCase):
         self.assertEqual(code, 0, err)
         script = re.search(r'<script>(.*?)</script>', page, re.S).group(1)
         data = script[script.index('const REPORT ='):script.index('const $ =')]
-        key = re.search(r'^const tk = .*$', script, re.M).group(0)
+        key = '\n'.join(re.search(rf'^const {name} = .*$', script, re.M).group(0) for name in ('tk', 'ranked')) + '\nconst ticks = {};'
         code = script[script.index('const acts ='):script.index('let revision')]
         ask = "\nconsole.log(JSON.stringify(request(REPORT.groups.flatMap(g => g.items.map(it => tk(g, it))))));"
         done = subprocess.run(['node', '-'], input=f'{data}\n{key}\n{code}{ask}', capture_output=True, text=True, encoding='utf-8')
@@ -103,6 +103,62 @@ class DelegateBriefs(unittest.TestCase):
     def test_documented_example_builds(self):
         text = (SKILL/'references'/'data-format.md').read_text(encoding='utf-8')
         self.assertEqual(run(json.loads(re.search(r'```json\n(.*?)```', text, re.S)[1]))[:2], (0, ''))
+
+
+def step(order, priority='Medium'):
+    return {**BRIEF, 'priority': priority, 'order': order}
+
+
+class WorkOrder(unittest.TestCase):
+    def test_every_open_item_needs_its_own_step(self):
+        cases = ((step(1), step(2), 0), (BRIEF, BRIEF, 0), (step(1), step(1), 1), (step(1), step(3), 1),
+                 (step(1), BRIEF, 1), (step(1, 'Urgent'), step(2), 1), (step(True), step(2), 1))
+        for first, second, code in cases:
+            with self.subTest(first=first, second=second):
+                self.assertEqual(run(report(['pending', 'A', 'Waits.', first], ['owner', 'B', 'Waits.', second]))[0], code)
+
+
+class ChangesFile(unittest.TestCase):
+    """build_report.py DATA.json OUT.html --changes CHANGES.json"""
+
+    def change(self, changes):
+        """(exit code, stderr, data before, data after, names of the files in the folder)"""
+        before = report(['done', 'Count', 'Counted twice.'], ['owner', 'Pick a colour', 'Blue costs 5.', step(1)],
+                        ['pending', 'Paint', 'Waits for the colour.', step(2)])
+        with tempfile.TemporaryDirectory() as tmp:
+            src, out, extra = (Path(tmp)/name for name in ('data.json', 'out.html', 'changes.json'))
+            src.write_text(json.dumps(before), encoding='utf-8')
+            extra.write_text(json.dumps(changes), encoding='utf-8')
+            done = subprocess.run([sys.executable, str(BUILDER), str(src), str(out), '--changes', str(extra)],
+                                  capture_output=True, text=True)
+            after = json.loads(src.read_text(encoding='utf-8'))
+            return done.returncode, done.stderr, before, after, sorted(p.name for p in Path(tmp).iterdir())
+
+    def test_one_file_closes_rewords_and_adds(self):
+        code, err, _, data, names = self.change({
+            'items': [{'group': 'a', 'title': 'Pick a colour', 'state': 'done', 'detail': 'Blue.'}],
+            'replace': [['Waits for the colour.', 'Can start.']],
+            'add': [{'group': 'a', 'item': ['pending', 'Clean up', 'After painting.', step(3, 'Low')]}],
+            'set': {'headline': 'Two items done'}})
+        self.assertEqual(code, 0, err)
+        items = data['groups'][0]['items']
+        self.assertEqual(items[1], ['done', 'Pick a colour', 'Blue.'])
+        self.assertEqual([(it[1], it[2], it[3]['order']) for it in items[2:]],
+                         [('Paint', 'Can start.', 1), ('Clean up', 'After painting.', 2)])
+        self.assertEqual(data['headline'], 'Two items done')
+        self.assertEqual(names, ['changes.json', 'data.json', 'data.json.bak', 'out.html'])
+
+    def test_one_entry_that_does_not_fit_changes_nothing(self):
+        cases = ({'replace': [['no such text', 'x']]}, {'replace': [['ou', 'x']]},
+                 {'items': [{'group': 'a', 'title': 'Nope', 'state': 'done'}]},
+                 {'items': [{'group': 'a', 'title': 'Count', 'state': 'pending'}]},
+                 {'items': [{'group': 'a', 'title': 'Pick a colour', 'detail': 'Red.'}], 'replace': [['Blue costs 5.', 'x']]},
+                 {'add': [{'group': 'b', 'item': ['done', 'New', 'x']}]}, {'set': {'groups': []}}, {'remove': []})
+        for bad in cases:
+            with self.subTest(bad=bad):
+                code, err, before, after, names = self.change({'set': {'headline': 'New'}, **bad})
+                self.assertEqual((code, after, names), (1, before, ['changes.json', 'data.json']), err)
+                self.assertNotIn('Traceback', err)
 
 
 class ClockTimes(unittest.TestCase):

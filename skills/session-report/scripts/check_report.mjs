@@ -1,10 +1,12 @@
 // Headless check of a built session report: node check_report.mjs <report.html> [screenshot-dir]
-// Serves the one file on 127.0.0.1 and opens it in headless Chrome at 1366 and 390 px and checks: no horizontal overflow,
+// Serves the one file on 127.0.0.1 and opens it in headless Chrome at 1440 and 390 px and checks: no horizontal overflow,
 // each filter chip changes the list, search narrows it, ticking a box moves the open count, the Copy prompt buttons copy
 // a full request (and still show it when copying is blocked), no console errors.
+// Prints one JSON receipt with the checked hash, viewport results and failures.
 // Needs Node 22+ and Chrome. Exits 0 on pass, 1 on fail. Starts its own Chrome profile, so it never collides
 // with a browser another session holds.
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
@@ -18,10 +20,12 @@ const CHROME = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Applica
 if (!CHROME) { console.log('FAIL: Chrome not found (set CHROME_PATH)'); process.exit(1); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const page = resolve(file), name = basename(page);
-const server = createServer(async (req, res) => { // serves the one file only
+const reportBytes = await readFile(page);
+const sha256 = createHash('sha256').update(reportBytes).digest('hex');
+const server = createServer((req, res) => { // serves the one file only
   let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { p = ''; }
   if (p !== '/' + name) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { 'content-type': 'text/html' }); res.end(await readFile(page));
+  res.writeHead(200, { 'content-type': 'text/html' }); res.end(reportBytes);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/${encodeURIComponent(name)}`;
@@ -43,8 +47,15 @@ const send = (method, params = {}) => new Promise(r => { pend.set(++id, r); ws.s
 const ev = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.value;
 await send('Runtime.enable'); await send('Page.enable');
 if (shots) mkdirSync(shots, { recursive: true });
-let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
-for (const w of [1366, 390]) {
+const viewports = [];
+const failures = [];
+const ok = (passed, label) => { if (!passed) failures.push(label); };
+const finish = () => {
+  console.log(JSON.stringify({ sha256, passed: failures.length === 0, viewports, failures }));
+  return done(failures.length ? 1 : 0);
+};
+for (const w of [1440, 390]) {
+  const failuresBeforeViewport = failures.length;
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 500 });
   await send('Page.navigate', { url }); await sleep(1500);
   const r = await ev(`(()=>{const d=document.documentElement,q=s=>document.querySelector(s),boxes=()=>[...document.querySelectorAll('#list input[type=checkbox]')].filter(x=>x.offsetParent);
@@ -52,8 +63,11 @@ for (const w of [1366, 390]) {
     const out={scrollW:d.scrollWidth,innerW:innerWidth,over,all:boxes().length,chips:[],open0:q('#openN').textContent};
     for(const c of document.querySelectorAll('.chip')){c.click();out.chips.push(c.textContent.trim()+'='+boxes().length)}
     document.querySelectorAll('.chip')[0].click();
-    const word=(document.querySelector('#list code')?.textContent||'').slice(0,12),s=q('#q');out.word=word;
-    if(word){s.value=word;s.dispatchEvent(new Event('input',{bubbles:true}));out.found=boxes().length;s.value='';s.dispatchEvent(new Event('input',{bubbles:true}))}
+    // Text from an item must find it, text no item holds must empty the list, and clearing must bring all back.
+    // A count that only shrinks is no test: a view can hold one item.
+    const word=(document.querySelector('#list code')?.textContent||'').slice(0,12),s=q('#q');
+    const find=t=>{s.value=t;s.dispatchEvent(new Event('input',{bubbles:true}));return boxes().length};
+    out.found=word?find(word):1;out.none=find('zq no item holds this zq');out.back=find('');
     // A missing or disabled control on an open card is a failure, even if
     // the displayed count is also broken. Re-query after each possible render.
     const cards=[...document.querySelectorAll('#list .it')];
@@ -83,6 +97,7 @@ for (const w of [1366, 390]) {
   const g = await ev(`(async()=>{const all=s=>[...document.querySelectorAll(s)],q=s=>document.querySelector(s),wait=()=>new Promise(r=>setTimeout(r,60));
     const open=all('#list .it').filter(x=>!x.querySelector('.t-done')),bare=open.filter(x=>!x.querySelector('.dg')&&!x.querySelector('.why')).length;
     const doneWith=all('#list .it').filter(x=>x.querySelector('.t-done')&&x.querySelector('.dg')).length,out={open:open.length,bare,doneWith,n:all('.dg').length};
+    out.excluded = all('#list .it').filter(x=>x.querySelector('.t-done')||x.querySelector('.why')?.textContent.startsWith('Nothing to delegate.')).every(x=>!x.querySelector('.pk,.dg'));
     if(!out.n)return out;
     let got='';const set=f=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:f}});
     set(async t=>{got=t});const t0=all('.dg')[0].getAttribute('aria-label').slice('Copy prompt: '.length);all('.dg')[0].click();await wait();
@@ -104,7 +119,12 @@ for (const w of [1366, 390]) {
     handled.click();q('#dgEnd').click();
     const p=all('.pk').slice(0,2);out.want=p.length;p.forEach(b=>b.click());set(async t=>{got=t});q('#dgSel').click();await wait();
     out.many=p.every(b=>got.includes(b.getAttribute('aria-label').slice(8)));q('#dgEnd').click();out.clear=!all('.pk[aria-pressed=true]').length;return out})()`);
-  if (!r || !g) { ok(false, `${w}px: report controls unavailable`); continue; }
+  if (!r || !g) {
+    ok(false, `${w}px: report did not expose the expected controls`);
+    viewports.push({ width: w, passed: false });
+    continue;
+  }
+  ok(g.excluded, `${w}px: closed and reason-only items cannot be copied or selected`);
   ok(g.bare === 0 && g.doneWith === 0, `${w}px: all ${g.open} open items have a Copy prompt button or a reason, and no done item has one`);
   if (g.n) { ok(g.one && !g.over, `${w}px: Copy prompt copies a full request and shows it without overflow`);
     ok(g.blocked && g.closed, `${w}px: when copying is blocked the text stays on screen, and Clear hides it`);
@@ -114,10 +134,15 @@ for (const w of [1366, 390]) {
   if (shots) { const s = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true }); writeFileSync(join(shots, `report-${w}.png`), Buffer.from(s.data, 'base64')); }
   ok(r.scrollW <= r.innerW && r.over === 0, `${w}px: no horizontal overflow (${r.scrollW} <= ${r.innerW}, ${r.over} elements past the edge)`);
   ok(r.all > 0 && new Set(r.chips.map(x => x.split('=').pop())).size > 1, `${w}px: ${r.all} items; the filter chips change the list (${r.chips.join(', ')})`);
-  ok(!r.word || (r.found > 0 && r.found < r.all), `${w}px: searching "${r.word}" narrows ${r.all} items to ${r.found}`);
-  if (r.checkbox === 'SKIP') console.log(`SKIP ${w}px: no open items to toggle`);
-  else ok(r.checkbox === 'PASS', `${w}px: open checkbox toggles and restores the count`);
+  ok(r.found > 0 && r.none === 0 && r.back === r.all, `${w}px: search did not narrow the item list`);
+  ok(['PASS','SKIP'].includes(r.checkbox), `${w}px: missing, disabled or broken checkbox or incorrect open count`);
+  viewports.push({
+    width: w,
+    passed: failures.length === failuresBeforeViewport,
+    openItems: Number(r.open0),
+    checkbox: r.checkbox,
+    overflow: r.over,
+  });
 }
-ok(errs.length === 0, 'no console errors or exceptions' + (errs.length ? ': ' + errs.join('; ') : ''));
-console.log(fail ? fail + ' FAILED' : 'ALL PASS' + (shots ? ' (screenshots in ' + shots + ': look at them, a script cannot judge a mislabelled chart)' : ''));
-done(fail ? 1 : 0);
+ok(errs.length === 0, `${errs.length} browser console error(s) or exception(s)`);
+await finish();

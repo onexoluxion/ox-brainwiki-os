@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
+<meta name="claude:search" content="A session report: one page that says where a piece of work stands. It lists each item as done, pending or waiting on the owner, under headline figures, with filter chips, a search box and tick-boxes. A status record, like a handover note or a release summary.">
 <style>
 /* Session report template. Everything on the page is rendered from the REPORT object in the script below;
    build_report.py fills it from a JSON file. data-brand="ox" uses the One Xoluxion palette (Red Hat type
@@ -50,6 +51,13 @@ h3{font-size:18px;line-height:1.25}
 .sec h2 small{font:500 15px var(--ft);color:var(--soft);margin-left:8px;letter-spacing:0}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
 .it{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;align-content:start}
+.it,.ref li{min-width:0;overflow-wrap:anywhere}
+.it .rank{grid-column:2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:700;color:var(--ink)}
+.rank span{font-size:13px;padding:2px 9px;border-radius:6px}
+.rank .High{background:#ffe4e8;color:#961336}
+.rank .Medium{background:#ffedc7;color:#744200}
+.rank .Low{background:#e3edff;color:#224b81}
+.rank small{font-size:13px;font-weight:400;color:var(--soft)}
 .it input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--ok)}
 .tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:10px;margin-right:6px;white-space:nowrap}
 .t-done{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
@@ -110,6 +118,12 @@ body.sheet{padding-bottom:200px}body.sheet:has(#copied:not([hidden])){padding-bo
 <script>
 {
 const REPORT = __REPORT_JSON__;
+// Route only explicit current decisions. A later approval condition alone leaves work pending.
+for (const group of REPORT.groups) {
+ for (const item of group.items) {
+  if (item[0] === 'pending' && /^(?:Decision|Action) needed now\b/i.test(item[3]?.yours || '')) item[0] = 'owner';
+ }
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // Text from tool results is never trusted as HTML: escape it, then turn `backticks` into <code>.
@@ -127,7 +141,10 @@ if (REPORT.stages && REPORT.stages.length) {
 }
 $('srcs').innerHTML = REPORT.sources.map(s => `<li>${fmt(s)}</li>`).join('') + '<li>Ticks you add here stay in this browser only.</li>';
 $('q').placeholder = REPORT.searchHint || 'Search items…';
-$('chips').insertAdjacentHTML('afterbegin', [['all', 'All'], ['done', 'Done'], ['pending', 'Pending'], ['owner', LBL.owner]]
+const ranked = REPORT.groups.some(g => g.items.some(it => it[3]?.order));
+const filters = [['all', 'All'], ['done', 'Done'], ['pending', 'Pending'], ['owner', LBL.owner]];
+if (ranked) filters.unshift(['order', 'Work order']);
+$('chips').insertAdjacentHTML('afterbegin', filters
  .map(([f, t], i) => `<button class="chip" data-f="${f}" aria-pressed="${i === 0}">${esc(t)}</button>`).join(''));
 
 const KEY = 'section-report-' + REPORT.id;
@@ -152,16 +169,19 @@ const brief = (g, it, n) => {
  if (b.ask) out.push(`Ask me first: ${b.ask}`);
  if (b.yours) out.push(`Only I can: ${b.yours}`);
  if (b.files && b.files.length) out.push(`Files: ${b.files.join(', ')}`);
+ if (b.order) out.splice(1, 0, `Step ${b.order} · ${b.priority} priority`);
  return out.map(flat).join('\n');
 };
 const request = ids => {
- const rows = REPORT.groups.flatMap(g => g.items.filter(it => ids.includes(tk(g, it))).map(it => [g, it]));
+ const rows = REPORT.groups.flatMap(g => g.items.filter(it =>
+  it[0] !== 'done' && it[3]?.do && !it[3].none && !ticks[tk(g, it)] && ids.includes(tk(g, it))).map(it => [g, it]));
+ if (ranked) rows.sort((a, b) => a[1][3].order - b[1][3].order);
  const one = rows.length === 1;
- return [one ? 'Start a new session to complete this open item from my session report.'
-   : `Start sessions to complete these ${rows.length} open items from my session report. Put related items in one session and unrelated items in separate sessions.`,
+ return [one ? 'Check the current state and reuse the existing owner for this item. Start a new session only for unassigned work that can proceed.'
+   : `Check these ${rows.length} items and reuse existing owners. Start sessions only for unassigned work that can proceed. Group related items together.`,
   flat(`Report: ${REPORT.title}${REPORT.date ? ', ' + REPORT.date : ''}${REPORT.folder ? '. Folder: ' + REPORT.folder : ''}`),
-  ...rows.map(([g, it], i) => brief(g, it, one ? 0 : i + 1)),
-  'Check the current state first, because the report may be out of date. My go-ahead covers the steps under Do. Ask me before anything under Ask me first, and before any other push, merge, delete, send, payment or account change.'
+  ...rows.map(([g, it], i) => brief(g, it, one || ranked ? 0 : i + 1)),
+  'If my decision is required now, ask before proceeding. Combine related offline approvals. My go-ahead covers the steps under Do. Ask me before anything under Ask me first, and before any other push, merge, delete, send, payment or account change.'
  ].join('\n\n');
 };
 let revision = 0;
@@ -209,23 +229,34 @@ $('pickAll').addEventListener('click', () => {
 });
 $('dgSel').addEventListener('click', delegate);
 $('dgEnd').addEventListener('click', () => { picked.clear(); render(); });
-let filt = 'all';
+let filt = ranked ? 'order' : 'all';
 const list = $('list'), q = $('q');
 function render() {
  const term = q.value.trim().toLowerCase();
  let shown = 0, open = 0;
- list.innerHTML = REPORT.groups.map(g => {
-  const rows = g.items.map((it, i) => ({ it, id: tk(g, it), dom: g.id + '-' + i })).filter(({ it, id }) => {
+ const ordered = ranked && filt !== 'all' && filt !== 'done';
+ const sections = REPORT.groups.map(g => ({
+  title: g.title,
+  rows: g.items.map((it, i) => ({ it, id: tk(g, it), dom: g.id + '-' + i, group: g.title })).filter(({ it, id }) => {
    if (it[0] !== 'done' && !ticks[id]) open++;
-   if (filt !== 'all' && it[0] !== filt) return false;
-   return !term || (it[1] + ' ' + it[2]).toLowerCase().includes(term);
-  });
+   if (filt === 'order' ? it[0] === 'done' : filt !== 'all' && it[0] !== filt) return false;
+   return !term || [it[1], it[2], it[3]?.priority, g.title].join(' ').toLowerCase().includes(term);
+  })
+ }));
+ const display = ordered ? [{
+  title: filt === 'order' ? 'Recommended work order' : LBL[filt],
+  rows: sections.flatMap(section => section.rows).sort((a, b) => a.it[3].order - b.it[3].order)
+ }] : sections;
+ list.innerHTML = display.map(g => {
+  const rows = g.rows;
   shown += rows.length;
   if (!rows.length) return '';
   return `<section class="sec"><h2>${esc(g.title)}<small>${rows.length} item${rows.length > 1 ? 's' : ''}</small></h2><div class="items">` +
-   rows.map(({ it, id, dom }) => {
+   rows.map(({ it, id, dom, group }) => {
+    const b = it[3];
+    const rank = b?.order ? `<div class="rank">Step ${esc(b.order)} <span class="${esc(b.priority)}">${esc(b.priority)} priority</span>${ordered ? '<small>' + esc(group) + '</small>' : ''}</div>` : '';
     const done = it[0] === 'done', t = done || !!ticks[id];
-    return `<article class="it${!done && ticks[id] ? ' ticked' : ''}"><input type="checkbox" id="c-${dom}" data-id="${esc(id)}" ${t ? 'checked' : ''} ${done ? 'disabled' : ''} aria-label="Mark handled: ${esc(it[1])}"><h3><label for="c-${dom}"><span class="tag t-${it[0]}">${esc(LBL[it[0]])}</span>${esc(it[1])}</label></h3><p>${fmt(it[2])}</p>${acts(it, id)}</article>`;
+    return `<article class="it${!done && ticks[id] ? ' ticked' : ''}">${rank}<input type="checkbox" id="c-${dom}" data-id="${esc(id)}" ${t ? 'checked' : ''} ${done ? 'disabled' : ''} aria-label="Mark handled: ${esc(it[1])}"><h3><label for="c-${dom}"><span class="tag t-${it[0]}">${esc(LBL[it[0]])}</span>${esc(it[1])}</label></h3><p>${fmt(it[2])}</p>${acts(it, id)}</article>`;
    }).join('') + '</div></section>';
  }).join('');
  $('none').hidden = shown > 0;

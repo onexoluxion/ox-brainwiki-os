@@ -1,9 +1,12 @@
 """Build a session report HTML page from a JSON data file.
 
-Usage: python build_report.py DATA.json OUT.html
+Usage: python build_report.py DATA.json OUT.html [--changes CHANGES.json]
 
 Checks the data against the shape in references/data-format.md, then fills
 assets/report-template.html. Standard library only, Python 3.8+.
+
+--changes applies a short list of changes to DATA.json first. Nothing is written unless every
+change applies and the result passes the checks; the data as it was is kept in DATA.json.bak.
 """
 import datetime
 import json
@@ -38,11 +41,6 @@ def strings(value):
 def fail(msg):
     print(f"ERROR: {msg}", file=sys.stderr)
     sys.exit(1)
-
-
-def warn_home_paths(data):
-    for found in sorted({m.group(0) for s in strings(data) for m in HOME_PATH.finditer(s)}):
-        print(f"WARNING: home-folder path in the data: {found} (remove it before sharing or committing the page)", file=sys.stderr)
 
 
 def text(value, where, code=False):
@@ -136,14 +134,18 @@ def check(d):
         text(d[key], key, code=(key == "lede"))
     if d["brand"] not in ("ox", "neutral"):
         fail(f"brand must be 'ox' or 'neutral', got '{d['brand']}'.")
-    if "folder" in d:
-        text(d["folder"], "folder")
+    for key in ("folder", "searchHint"):
+        if key in d:
+            text(d[key], key)
     for i, f in enumerate(items_of(d.get("figures"), "figures")):
         if not isinstance(f, dict) or "value" not in f:
             fail(f"figures[{i}] needs 'value' and 'label'. {SEE}")
         text(f.get("label"), f"figures[{i}].label")
+        if isinstance(f["value"], bool) or not isinstance(f["value"], (int, float)):
+            text(f["value"], f"figures[{i}].value")
     for i, s in enumerate(items_of(d.get("sources"), "sources")):
         text(s, f"sources[{i}]", code=True)
+    ranks = []
     seen = set()
     for g in items_of(d.get("groups"), "groups"):
         if not isinstance(g, dict):
@@ -159,23 +161,41 @@ def check(d):
         for i, it in enumerate(items_of(g.get("items"), f"group '{gid}' items")):
             if not (isinstance(it, list) and len(it) in (3, 4)):
                 fail(f"group '{gid}' item {i}: expected [state, title, detail], plus a brief when it is open.")
-            if it[0] not in STATES:
+            if not isinstance(it[0], str) or it[0] not in STATES:
                 fail(f"group '{gid}' item {i}: state '{it[0]}' is not one of {sorted(STATES)}.")
             text(it[1], f"group '{gid}' item {i} title")
             text(it[2], f"group '{gid}' item {i} detail", code=True)
             if it[0] != "done":
-                check_brief(it[3] if len(it) == 4 else None, f"group '{gid}' item {i} ('{it[1]}')")
+                brief = it[3] if len(it) == 4 else None
+                where = f"group '{gid}' item {i}"
+                if isinstance(brief, dict):
+                    fields = brief.copy()
+                    priority = fields.pop("priority", None)
+                    order = fields.pop("order", None)
+                    if "priority" in brief or "order" in brief:
+                        if priority not in ("High", "Medium", "Low") or type(order) is not int or order < 1:
+                            fail(f"{where}: use High, Medium or Low and a positive integer order.")
+                    ranks.append(order)
+                    brief = fields
+                check_brief(brief, where)
             elif len(it) == 4:
                 fail(f"group '{gid}' item {i}: a done item takes no delegate brief.")
             # A tick is saved under the group id and item title, so it follows the item when a report is updated.
             if it[1] in titles:
                 fail(f"group '{gid}' has two items titled '{it[1]}'; titles key the saved ticks.")
             titles.add(it[1])
-    for s in d.get("stages") or []:
+    if any(ranks) and set(ranks) != set(range(1, len(ranks) + 1)):
+        fail("Assign every open item a unique order from 1 through the total number of open items.")
+    stages = d.get("stages") or []
+    if not isinstance(stages, list):
+        fail(f"stages must be a list. {SEE}")
+    for s in stages:
         if not isinstance(s, dict):
             fail(f"each stage must be an object with name and note. {SEE}")
         text(s.get("name"), "stage name")
-        if s.get("state", "done") not in STAGE_STATES:
+        if "note" in s:
+            text(s["note"], f"stage '{s['name']}' note")
+        if not isinstance(s.get("state", "done"), str) or s.get("state", "done") not in STAGE_STATES:
             fail(f"stage '{s.get('name')}': state must be one of {sorted(STAGE_STATES)}.")
     chart = d.get("chart")
     if chart is not None:
@@ -193,17 +213,177 @@ def check(d):
                     fail(f"chart row '{r.get('label')}': {k} must be a finite number of 0 or more.")
 
 
-def main():
-    if len(sys.argv) != 3:
-        fail("usage: python build_report.py DATA.json OUT.html")
-    src, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-    if not src.is_file():
-        fail(f"data file not found: {src}")
+SETTABLE = {"title", "brand", "owner", "headline", "lede", "date", "folder", "figures", "stages", "chart", "sources", "searchHint"}
+
+
+def text_slots(node):
+    """Every text a reader sees, as (container, key). Ids, brand, states and priorities steer the page, so they are left out."""
+    for k, v in list(node.items() if isinstance(node, dict) else enumerate(node)):
+        if (isinstance(node, dict) and k in ("id", "brand", "state", "priority")) or (isinstance(node, list) and k == 0 and isinstance(v, str) and v in STATES):
+            continue
+        if isinstance(v, str):
+            yield node, k
+        elif isinstance(v, (dict, list)):
+            yield from text_slots(v)
+
+
+def warn_home_paths(data):
+    for found in sorted({m.group(0) for s in strings(data) for m in HOME_PATH.finditer(s)}):
+        print(f"WARNING: home-folder path in the data: {found} (remove it before sharing or committing the page)", file=sys.stderr)
+
+
+def change_list(changes, key, allowed, needed):
+    entries = changes.get(key, [])
+    if not isinstance(entries, list):
+        fail(f"changes '{key}' must be a list. {SEE}")
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict) or set(e) - allowed or needed - set(e) or not isinstance(e["group"], str):
+            fail(f"changes {key}[{i}] needs {sorted(needed)} and takes only {sorted(allowed)}. {SEE}")
+    return entries
+
+
+def apply_changes(d, changes):
+    """Apply a changes file to checked data. Groups, titles and old texts are read as they stand before any change."""
+    if not isinstance(changes, dict) or not any(changes.values()) or set(changes) - {"replace", "items", "add", "set"}:
+        fail(f"the changes file must hold an object with any of replace, items, add and set. {SEE}")
+    groups = {g["id"]: g for g in d["groups"]}
+    targets = []
+    for i, e in enumerate(change_list(changes, "items", {"group", "title", "state", "detail", "brief", "order", "priority"}, {"group", "title"})):
+        found = [it for it in groups.get(e["group"], {"items": []})["items"] if it[1] == e["title"]]
+        if not found:
+            fail(f"changes items[{i}]: no item titled '{e['title']}' in group '{e['group']}'.")
+        if len(e) == 2 or any(found[0] is t for t, _ in targets):
+            fail(f"changes items[{i}]: '{e['title']}' must be named once, with something to change.")
+        targets.append((found[0], e))
+    added = change_list(changes, "add", {"group", "item"}, {"group", "item"})
+    for i, e in enumerate(added):
+        if e["group"] not in groups:
+            fail(f"changes add[{i}]: no group '{e['group']}'.")
+    top = changes.get("set", {})
+    if not isinstance(top, dict) or set(top) - SETTABLE:
+        fail(f"changes 'set' takes only {sorted(SETTABLE)}. {SEE}")
+    # A replacement inside a value that another entry overwrites would vanish without a word.
+    doomed = [(it, 2) for it, e in targets if "detail" in e]
+    doomed += [(it, 3) for it, e in targets if len(it) == 4 and ("brief" in e or e.get("state") == "done")]
+    doomed += [(d, key) for key in top if key in d]
+    gone = {(id(node), k) for node, k in doomed}
+    gone |= {(id(n), k) for node, key in doomed if isinstance(node[key], (dict, list)) for n, k in text_slots(node[key])}
+    pairs = changes.get("replace", [])
+    if not isinstance(pairs, list):
+        fail(f"changes 'replace' must be a list. {SEE}")
+    slots = list(text_slots(d))
+    cuts = {}
+    for i, p in enumerate(pairs):
+        if not (isinstance(p, list) and len(p) == 2 and all(isinstance(x, str) for x in p) and p[0]):
+            fail(f"changes replace[{i}] must be [old text, new text]. {SEE}")
+        hits = [n for n, (node, k) in enumerate(slots) for at in range(len(node[k])) if node[k].startswith(p[0], at)]
+        if len(hits) != 1:
+            fail(f"changes replace[{i}]: the old text occurs {len(hits)} times, not once: '{p[0][:80]}'")
+        node, k = slots[hits[0]]
+        if (id(node), k) in gone:
+            fail(f"changes replace[{i}]: another entry overwrites the text that holds '{p[0][:80]}'; put the new wording there.")
+        at = node[k].index(p[0])
+        cuts.setdefault(hits[0], []).append((at, at + len(p[0]), p[1]))
+    for n, spots in cuts.items():
+        node, k = slots[n]
+        end = len(node[k])
+        for start, stop, new in sorted(spots, reverse=True):  # from the back, so earlier positions stay right
+            if stop > end:
+                fail(f"changes replace: two entries overlap at '{node[k][start:start + 80]}'; merge them into one.")
+            node[k] = node[k][:start] + new + node[k][stop:]
+            end = start
+    for it, e in targets:
+        it[0] = e.get("state", it[0])
+        it[2] = e.get("detail", it[2])
+        if "brief" in e:
+            if len(it) == 4 and isinstance(it[3], dict) and isinstance(e["brief"], dict):
+                e["brief"] = {**e["brief"], **{k: it[3][k] for k in ("priority", "order") if k in it[3] and k not in e["brief"]}}
+            it[3:] = [e["brief"]]
+        elif it[0] == "done":
+            del it[3:]
+        for key in ("order", "priority"):
+            if key in e:
+                if len(it) < 4 or not isinstance(it[3], dict):
+                    fail(f"changes items: '{e['title']}' has no brief to hold '{key}'.")
+                it[3][key] = e[key]
+    for e in added:
+        groups[e["group"]]["items"].append(e["item"])
+    for key, value in top.items():
+        if value is None:
+            d.pop(key, None)
+        else:
+            d[key] = value
+
+
+def close_step_gaps(d):
+    """A closed item leaves a gap in the step numbers; close it and keep the order. Two equal numbers are left for check() to refuse."""
+    briefs = [it[3] for g in d["groups"] for it in g["items"] if isinstance(it, list) and len(it) == 4 and isinstance(it[3], dict)]
+    ranked = [b for b in briefs if type(b.get("order")) is int and b["order"] > 0]
+    if len({b["order"] for b in ranked}) == len(ranked):
+        for n, b in enumerate(sorted(ranked, key=lambda b: b["order"]), 1):
+            b["order"] = n
+
+
+def unique(pairs):
+    keys = [k for k, _ in pairs]
+    for k in keys:
+        if keys.count(k) > 1:
+            fail(f"the changes file holds the key '{k}' twice in one object; only the last would count.")
+    return dict(pairs)
+
+
+def load(path, what, hook=None):
+    if not path.is_file():
+        fail(f"{what} file not found: {path}")
     try:
-        data = json.loads(src.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=hook)
     except json.JSONDecodeError as e:
-        fail(f"{src} is not valid JSON: {e}")
+        fail(f"{path} is not valid JSON: {e}")
+    except UnicodeDecodeError:
+        fail(f"{path} is not saved as UTF-8.")
+
+
+def save(files):
+    """Write every file or none: all go to temporary files first, and a swap that fails puts the earlier ones back."""
+    temps, swapped = [], []
+    try:
+        for path, content in files:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if path.is_file() and not os.access(path, os.W_OK):
+                raise PermissionError(f"{path} is read-only")
+            temps.append(path.with_name(f"{path.name}.{os.getpid()}.tmp"))
+            temps[-1].write_bytes(content)
+        for (path, _), temp in zip(files, temps):
+            before = path.read_bytes() if path.is_file() else None
+            os.replace(temp, path)
+            swapped.append((path, before))
+    except OSError as e:
+        for path, before in swapped:
+            if before is None:
+                path.unlink()
+            else:
+                path.write_bytes(before)
+        for temp in temps:
+            if temp.is_file():
+                temp.unlink()
+        fail(f"could not save, so every file is as it was: {e}")
+
+
+def main():
+    if len(sys.argv) != 3 and not (len(sys.argv) == 5 and sys.argv[3] == "--changes"):
+        fail("usage: python build_report.py DATA.json OUT.html [--changes CHANGES.json]")
+    src, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+    changed = len(sys.argv) == 5
+    bak = src.with_name(src.name + ".bak")
+    paths = [src, out] + ([bak, pathlib.Path(sys.argv[4])] if changed else [])
+    if len({os.path.normcase(p.resolve()) for p in paths}) < len(paths):
+        fail(f"the data file, the page, the changes file and {bak.name} each need its own path.")
+    data = load(src, "data")
     check(data)
+    if changed:
+        apply_changes(data, load(paths[3], "changes", unique))
+        close_step_gaps(data)
+        check(data)
     check_clock(data)
     warn_home_paths(data)
     # "</" would end the <script> block early and "<!--" can change how it parses; JSON allows the escaped forms.
@@ -218,9 +398,15 @@ def main():
             .replace("__TITLE__", title)
             .replace("__BRAND__", data["brand"])
             .replace("__REPORT_JSON__", blob))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "w", encoding="utf-8", newline="\n") as fh:  # Path.write_text has no newline= before 3.10
-        fh.write(html)
+    try:
+        files = [(out, html.replace("\r\n", "\n").encode("utf-8"))]
+        if changed:
+            files = [(bak, src.read_bytes()), *files, (src, (json.dumps(data, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))]
+    except UnicodeEncodeError:
+        fail("the text holds half a character, such as half an emoji, which cannot be saved.")
+    save(files)
+    if changed:
+        print(f"Updated {src} (as it was: {bak.name})")
     n = sum(len(g["items"]) for g in data["groups"])
     print(f"Wrote {out} ({n} items in {len(data['groups'])} groups, brand {data['brand']})")
 
